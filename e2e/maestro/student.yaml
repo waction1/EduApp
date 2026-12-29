@@ -1,0 +1,23 @@
+# Requires the sample data (scripts/seed.py).
+# Run: maestro test -e USER=student_demo -e PASS=... e2e/maestro/student.yaml
+appId: ir.example.danesh
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "username" }
+- inputText: ${USER}
+- tapOn: { id: "password" }
+- inputText: ${PASS}
+- tapOn: { id: "submit" }
+- tapOn: "علوم و ریاضی نمونه"
+- tapOn: { id: "topic-حرکت پرتابی" }
+- scrollUntilVisible: { element: { id: "play" } }
+- tapOn: { id: "play" }
+- tapOn: { id: "reset" }
+- scrollUntilVisible: { element: { id: "ask-subject" } }
+- tapOn: { id: "ask-subject" }
+- inputText: "question"
+- tapOn: { id: "ask-text" }
+- inputText: "why?"
+- hideKeyboard
+- tapOn: { id: "ask-send" }
+- assertVisible: { id: "message" }

@@ -1,0 +1,119 @@
+import { faDigits, faNumber, type Chapter, type Course } from "@danesh/shared";
+import { router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
+import { Pressable, View } from "react-native";
+import { QuizList } from "../../src/Activities";
+import { api } from "../../src/api";
+import { useAction, useData } from "../../src/hooks";
+import { Badge, Button, Card, confirmAction, Field, Progress, Row, Screen, State, T } from "../../src/ui";
+
+function AddForm({ label, testID, onAdd }: { label: string; testID: string; onAdd: (title: string) => Promise<unknown> }) {
+  const [title, setTitle] = useState("");
+  return (
+    <Row>
+      <Field label={label} value={title} onChangeText={setTitle} testID={testID} />
+      <Button small title="افزودن" testID={`${testID}-submit`} disabled={!title.trim()} onPress={async () => { await onAdd(title); setTitle(""); }} />
+    </Row>
+  );
+}
+
+function Students({ courseId }: { courseId: string }) {
+  const { data, error, loading, reload } = useData<{ id: string; display_name: string; progress: number }[]>(`/courses/${courseId}/students`);
+  return (
+    <Card>
+      <T variant="heading">دانش‌آموزان</T>
+      <State loading={loading} error={error} retry={reload} empty={data?.length === 0 ? "هنوز کسی عضو نشده است." : undefined} />
+      {data?.map((s) => (
+        <View key={s.id}><T>{s.display_name}</T><Progress value={s.progress} /></View>
+      ))}
+    </Card>
+  );
+}
+
+export default function CoursePage() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { data: course, error, loading, reload } = useData<Course>(`/courses/${id}`);
+  const action = useAction();
+  if (!course) return <Screen title="درس" back><State loading={loading} error={error} retry={reload} /></Screen>;
+
+  const change = (path: string, method: string, body?: unknown) =>
+    action.run(async () => {
+      await api.request(path, method, body);
+      await reload();
+    });
+  const toggle = (path: string, status: string) => change(path, "PATCH", { status: status === "published" ? "draft" : "published" });
+  const move = (chapterIndex: number, topicIndex: number | null, delta: number) => {
+    const chapters = course.chapters.map((c) => ({ id: c.id, topic_ids: c.topics.map((t) => t.id) }));
+    const list: unknown[] = topicIndex === null ? chapters : chapters[chapterIndex]!.topic_ids;
+    const from = topicIndex ?? chapterIndex;
+    const to = from + delta;
+    if (to < 0 || to >= list.length) return;
+    [list[from], list[to]] = [list[to], list[from]];
+    return change(`/courses/${id}/order`, "PUT", { chapters });
+  };
+  const remove = async (path: string, name: string) => {
+    if (await confirmAction(`«${name}» و محتوای آن حذف شود؟`)) await change(path, "DELETE");
+  };
+
+  const controls = (path: string, item: { title: string; status: string }, onMove: (d: number) => unknown) => (
+    <Row>
+      <Button small kind="ghost" testID={`publish-${item.title}`} title={item.status === "published" ? "پیش‌نویس کردن" : "انتشار"} onPress={() => toggle(path, item.status)} />
+      <Button small kind="ghost" title="↑" label={`بالا بردن ${item.title}`} onPress={() => onMove(-1)} />
+      <Button small kind="ghost" title="↓" label={`پایین بردن ${item.title}`} onPress={() => onMove(1)} />
+      <Button small kind="danger" title="حذف" label={`حذف ${item.title}`} onPress={() => remove(path, item.title)} />
+    </Row>
+  );
+
+  return (
+    <Screen title={course.title} back>
+      {action.error && <T tone="danger">{action.error}</T>}
+      {course.owner ? (
+        <Card>
+          <Row>
+            <Badge text={course.status === "published" ? "منتشرشده" : "پیش‌نویس"} tone={course.status === "published" ? "success" : "muted"} />
+            <T>کد دعوت:</T>
+            <T variant="heading" testID="invite-code" selectable style={{ writingDirection: "ltr" }}>{course.invite_code}</T>
+          </Row>
+          <Row>
+            <Button small testID="publish-course" title={course.status === "published" ? "برگرداندن به پیش‌نویس" : "انتشار درس"} onPress={() => toggle(`/courses/${id}`, course.status)} />
+            <Button small kind="danger" title="حذف درس" onPress={async () => {
+              if (await confirmAction("کل درس حذف شود؟")) {
+                if (await action.run(() => api.request(`/courses/${id}`, "DELETE"))) router.replace("/");
+              }
+            }} />
+          </Row>
+        </Card>
+      ) : <Progress value={course.progress ?? 0} />}
+      {course.chapters.length === 0 && <State empty="هنوز فصلی وجود ندارد." />}
+      {course.chapters.map((chapter: Chapter, ci) => (
+        <Card key={chapter.id}>
+          <T variant="heading">{`فصل ${faDigits(ci + 1)}: ${chapter.title}`}</T>
+          {course.owner && controls(`/chapters/${chapter.id}`, chapter, (d) => move(ci, null, d))}
+          {chapter.topics.map((topic, ti) => (
+            <View key={topic.id} style={{ gap: 8 }}>
+              <Pressable accessibilityRole="link" accessibilityLabel={topic.title} testID={`topic-${topic.title}`}
+                onPress={() => router.push(`/topic/${topic.id}`)} style={{ minHeight: 44, justifyContent: "center" }}>
+                <Row>
+                  <T tone="primary">{`${topic.done ? "✓ " : ""}${faNumber(ti + 1, 0)}. ${topic.title}`}</T>
+                  {topic.has_video && <Badge text="ویدیو" />}
+                  {topic.has_scene && <Badge text="آزمایشگاه" />}
+                  {course.owner && topic.status === "draft" && <Badge text="پیش‌نویس" />}
+                </Row>
+              </Pressable>
+              {course.owner && controls(`/topics/${topic.id}`, topic, (d) => move(ci, ti, d))}
+            </View>
+          ))}
+          <QuizList path={`/chapters/${chapter.id}/quizzes`} />
+          {course.owner && <Button small kind="ghost" testID={`final-${chapter.title}`} title="آزمون پایانی فصل" onPress={() => router.push(`/final/${chapter.id}`)} />}
+          {course.owner && <AddForm label="سرفصل تازه" testID={`new-topic-${ci}`} onAdd={(title) => change(`/chapters/${chapter.id}/topics`, "POST", { title })} />}
+        </Card>
+      ))}
+      {course.owner && (
+        <>
+          <Card><AddForm label="فصل تازه" testID="new-chapter" onAdd={(title) => change(`/courses/${id}/chapters`, "POST", { title })} /></Card>
+          <Students courseId={id} />
+        </>
+      )}
+    </Screen>
+  );
+}

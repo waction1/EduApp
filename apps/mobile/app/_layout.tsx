@@ -1,0 +1,62 @@
+import NetInfo from "@react-native-community/netinfo";
+import { useFonts } from "expo-font";
+import { Stack, usePathname, router } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useEffect, useState } from "react";
+import { I18nManager, Platform, View } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { SessionProvider, useSession } from "../src/session";
+import { ThemeProvider, useTheme } from "../src/theme";
+import { State, T } from "../src/ui";
+
+if (Platform.OS === "web") {
+  if (typeof document !== "undefined") {
+    document.documentElement.dir = "rtl";
+    document.documentElement.lang = "fa";
+    document.title = "دانش";
+  }
+} else {
+  I18nManager.allowRTL(true);
+  I18nManager.forceRTL(true);
+}
+
+function Shell() {
+  const { colors, dark } = useTheme();
+  const { user, ready } = useSession();
+  const path = usePathname();
+  const [offline, setOffline] = useState(false);
+  useEffect(() => NetInfo.addEventListener((s) => setOffline(s.isConnected === false)), []);
+  useEffect(() => {
+    if (!ready) return;
+    if (!user && path !== "/login") router.replace("/login");
+    if (user && path === "/login") router.replace("/");
+  }, [ready, user, path]);
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <StatusBar style={dark ? "light" : "dark"} />
+      {offline && (
+        <View accessibilityLiveRegion="assertive" style={{ backgroundColor: colors.danger, padding: 8 }}>
+          <T variant="small" style={{ color: colors.bg, textAlign: "center" }}>اتصال اینترنت قطع است</T>
+        </View>
+      )}
+      {ready ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} /> : <State loading />}
+    </View>
+  );
+}
+
+export default function Layout() {
+  const [loaded] = useFonts({
+    Vazirmatn: require("../assets/fonts/Vazirmatn-Regular.ttf"),
+    VazirmatnBold: require("../assets/fonts/Vazirmatn-Bold.ttf"),
+  });
+  if (!loaded) return null;
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <SessionProvider>
+          <Shell />
+        </SessionProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}

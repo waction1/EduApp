@@ -1,0 +1,36 @@
+{
+  "name": "danesh",
+  "private": true,
+  "workspaces": [
+    "apps/mobile",
+    "packages/shared",
+    "services/renderer"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "eslint apps packages services/renderer e2e",
+    "web": "npm run web --workspace @danesh/mobile",
+    "build:web": "npm run build:web --workspace @danesh/mobile",
+    "e2e": "playwright test -c e2e/playwright.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "@types/node": "22.19.15",
+    "@types/react": "19.2.14",
+    "@types/three": "0.185.1",
+    "eslint": "9.39.4",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.79.0",
+    "vitest": "3.2.4"
+  },
+  "overrides": {
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-native": "0.86.3",
+    "expo-asset": "57.0.22",
+    "expo-file-system": "57.0.7",
+    "expo-constants": "57.0.25",
+    "expo": "57.0.34"
+  }
+}

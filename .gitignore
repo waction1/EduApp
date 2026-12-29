@@ -1,0 +1,12 @@
+.env
+.env.*
+node_modules/
+.expo/
+.ruff_cache/
+__pycache__/
+.gradle/
+.next/
+build/
+results/
+backups/
+.DS_Store

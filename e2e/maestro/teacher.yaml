@@ -1,0 +1,19 @@
+# Mobile journey, teacher side. Run: maestro test -e USER=teacher_demo -e PASS=... e2e/maestro/teacher.yaml
+appId: ir.example.danesh
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "username" }
+- inputText: ${USER}
+- tapOn: { id: "password" }
+- inputText: ${PASS}
+- tapOn: { id: "submit" }
+- tapOn: { id: "new-course" }
+- inputText: "maestro course"
+- hideKeyboard
+- tapOn: { id: "new-course-submit" }
+- assertVisible: { id: "invite-code" }
+- scrollUntilVisible: { element: { id: "new-chapter" } }
+- tapOn: { id: "new-chapter" }
+- inputText: "chapter"
+- hideKeyboard
+- tapOn: { id: "new-chapter-submit" }

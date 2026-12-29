@@ -1,0 +1,593 @@
+{
+ "$defs": {
+  "CameraKey": {
+   "additionalProperties": false,
+   "properties": {
+    "t": {
+     "maximum": 30,
+     "minimum": 0,
+     "title": "T",
+     "type": "number"
+    },
+    "position": {
+     "items": {
+      "maximum": 1000,
+      "minimum": -1000,
+      "type": "number"
+     },
+     "maxItems": 3,
+     "minItems": 3,
+     "title": "Position",
+     "type": "array"
+    },
+    "target": {
+     "items": {
+      "maximum": 1000,
+      "minimum": -1000,
+      "type": "number"
+     },
+     "maxItems": 3,
+     "minItems": 3,
+     "title": "Target",
+     "type": "array"
+    }
+   },
+   "required": [
+    "t",
+    "position",
+    "target"
+   ],
+   "title": "CameraKey",
+   "type": "object"
+  },
+  "Chemistry": {
+   "additionalProperties": false,
+   "properties": {
+    "molecule": {
+     "anyOf": [
+      {
+       "enum": [
+        "H2",
+        "O2",
+        "N2",
+        "H2O",
+        "CO2",
+        "CH4",
+        "NH3"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Molecule"
+    },
+    "elements": {
+     "anyOf": [
+      {
+       "items": {
+        "enum": [
+         "H",
+         "He",
+         "Li",
+         "Be",
+         "B",
+         "C",
+         "N",
+         "O",
+         "F",
+         "Ne",
+         "Na",
+         "Mg",
+         "Al",
+         "Si",
+         "P",
+         "S",
+         "Cl",
+         "Ar"
+        ],
+        "type": "string"
+       },
+       "maxItems": 12,
+       "minItems": 2,
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Elements"
+    },
+    "element": {
+     "anyOf": [
+      {
+       "enum": [
+        "H",
+        "He",
+        "Li",
+        "Be",
+        "B",
+        "C",
+        "N",
+        "O",
+        "F",
+        "Ne",
+        "Na",
+        "Mg",
+        "Al",
+        "Si",
+        "P",
+        "S",
+        "Cl",
+        "Ar"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Element"
+    },
+    "reaction": {
+     "anyOf": [
+      {
+       "enum": [
+        "water",
+        "methane",
+        "salt"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Reaction"
+    }
+   },
+   "title": "Chemistry",
+   "type": "object"
+  },
+  "Goal": {
+   "additionalProperties": false,
+   "properties": {
+    "text": {
+     "maxLength": 120,
+     "title": "Text",
+     "type": "string"
+    },
+    "metric": {
+     "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,23}$",
+     "title": "Metric",
+     "type": "string"
+    },
+    "target": {
+     "maximum": 1000,
+     "minimum": -1000,
+     "title": "Target",
+     "type": "number"
+    },
+    "tolerance": {
+     "maximum": 1000,
+     "minimum": 0,
+     "title": "Tolerance",
+     "type": "number"
+    }
+   },
+   "required": [
+    "text",
+    "metric",
+    "target",
+    "tolerance"
+   ],
+   "title": "Goal",
+   "type": "object"
+  },
+  "Interactions": {
+   "additionalProperties": false,
+   "properties": {
+    "rotate": {
+     "title": "Rotate",
+     "type": "boolean"
+    },
+    "zoom": {
+     "title": "Zoom",
+     "type": "boolean"
+    },
+    "drag": {
+     "title": "Drag",
+     "type": "boolean"
+    },
+    "vectors": {
+     "title": "Vectors",
+     "type": "boolean"
+    },
+    "graph": {
+     "title": "Graph",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "rotate",
+    "zoom",
+    "drag",
+    "vectors",
+    "graph"
+   ],
+   "title": "Interactions",
+   "type": "object"
+  },
+  "Label": {
+   "additionalProperties": false,
+   "properties": {
+    "t": {
+     "maximum": 30,
+     "minimum": 0,
+     "title": "T",
+     "type": "number"
+    },
+    "end": {
+     "maximum": 30,
+     "minimum": 0,
+     "title": "End",
+     "type": "number"
+    },
+    "text": {
+     "maxLength": 120,
+     "title": "Text",
+     "type": "string"
+    },
+    "position": {
+     "items": {
+      "maximum": 1000,
+      "minimum": -1000,
+      "type": "number"
+     },
+     "maxItems": 3,
+     "minItems": 3,
+     "title": "Position",
+     "type": "array"
+    }
+   },
+   "required": [
+    "t",
+    "end",
+    "text",
+    "position"
+   ],
+   "title": "Label",
+   "type": "object"
+  },
+  "Param": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,23}$",
+     "title": "Id",
+     "type": "string"
+    },
+    "label": {
+     "maxLength": 120,
+     "title": "Label",
+     "type": "string"
+    },
+    "unit": {
+     "maxLength": 16,
+     "title": "Unit",
+     "type": "string"
+    },
+    "min": {
+     "maximum": 1000,
+     "minimum": -1000,
+     "title": "Min",
+     "type": "number"
+    },
+    "max": {
+     "maximum": 1000,
+     "minimum": -1000,
+     "title": "Max",
+     "type": "number"
+    },
+    "step": {
+     "exclusiveMinimum": 0,
+     "maximum": 1000,
+     "title": "Step",
+     "type": "number"
+    },
+    "value": {
+     "maximum": 1000,
+     "minimum": -1000,
+     "title": "Value",
+     "type": "number"
+    }
+   },
+   "required": [
+    "id",
+    "label",
+    "unit",
+    "min",
+    "max",
+    "step",
+    "value"
+   ],
+   "title": "Param",
+   "type": "object"
+  },
+  "ParamKey": {
+   "additionalProperties": false,
+   "properties": {
+    "t": {
+     "maximum": 30,
+     "minimum": 0,
+     "title": "T",
+     "type": "number"
+    },
+    "id": {
+     "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,23}$",
+     "title": "Id",
+     "type": "string"
+    },
+    "value": {
+     "maximum": 1000,
+     "minimum": -1000,
+     "title": "Value",
+     "type": "number"
+    }
+   },
+   "required": [
+    "t",
+    "id",
+    "value"
+   ],
+   "title": "ParamKey",
+   "type": "object"
+  },
+  "SceneObject": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,23}$",
+     "title": "Id",
+     "type": "string"
+    },
+    "shape": {
+     "enum": [
+      "sphere",
+      "box",
+      "cylinder"
+     ],
+     "title": "Shape",
+     "type": "string"
+    },
+    "position": {
+     "items": {
+      "maxLength": 200,
+      "type": "string"
+     },
+     "maxItems": 3,
+     "minItems": 3,
+     "title": "Position",
+     "type": "array"
+    },
+    "size": {
+     "exclusiveMinimum": 0,
+     "maximum": 10,
+     "title": "Size",
+     "type": "number"
+    },
+    "color": {
+     "pattern": "^#[0-9a-fA-F]{6}$",
+     "title": "Color",
+     "type": "string"
+    },
+    "label": {
+     "maxLength": 120,
+     "title": "Label",
+     "type": "string"
+    },
+    "draggable": {
+     "title": "Draggable",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "id",
+    "shape",
+    "position",
+    "size",
+    "color",
+    "label",
+    "draggable"
+   ],
+   "title": "SceneObject",
+   "type": "object"
+  },
+  "Subtitle": {
+   "additionalProperties": false,
+   "properties": {
+    "t": {
+     "maximum": 30,
+     "minimum": 0,
+     "title": "T",
+     "type": "number"
+    },
+    "end": {
+     "maximum": 30,
+     "minimum": 0,
+     "title": "End",
+     "type": "number"
+    },
+    "text": {
+     "maxLength": 200,
+     "title": "Text",
+     "type": "string"
+    }
+   },
+   "required": [
+    "t",
+    "end",
+    "text"
+   ],
+   "title": "Subtitle",
+   "type": "object"
+  },
+  "Video": {
+   "additionalProperties": false,
+   "properties": {
+    "duration": {
+     "maximum": 30,
+     "minimum": 1,
+     "title": "Duration",
+     "type": "number"
+    },
+    "fps": {
+     "enum": [
+      24,
+      30
+     ],
+     "title": "Fps",
+     "type": "integer"
+    },
+    "camera": {
+     "items": {
+      "$ref": "#/$defs/CameraKey"
+     },
+     "maxItems": 30,
+     "title": "Camera",
+     "type": "array"
+    },
+    "params": {
+     "items": {
+      "$ref": "#/$defs/ParamKey"
+     },
+     "maxItems": 60,
+     "title": "Params",
+     "type": "array"
+    },
+    "labels": {
+     "items": {
+      "$ref": "#/$defs/Label"
+     },
+     "maxItems": 30,
+     "title": "Labels",
+     "type": "array"
+    },
+    "subtitles": {
+     "items": {
+      "$ref": "#/$defs/Subtitle"
+     },
+     "maxItems": 40,
+     "title": "Subtitles",
+     "type": "array"
+    }
+   },
+   "required": [
+    "duration",
+    "fps",
+    "camera",
+    "params",
+    "labels",
+    "subtitles"
+   ],
+   "title": "Video",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "version": {
+   "const": 1,
+   "title": "Version",
+   "type": "integer"
+  },
+  "template": {
+   "enum": [
+    "projectile",
+    "pendulum",
+    "spring",
+    "incline",
+    "collision",
+    "custom",
+    "molecule",
+    "molecule_builder",
+    "atom",
+    "reaction"
+   ],
+   "title": "Template",
+   "type": "string"
+  },
+  "title": {
+   "maxLength": 120,
+   "minLength": 1,
+   "title": "Title",
+   "type": "string"
+  },
+  "description": {
+   "maxLength": 500,
+   "title": "Description",
+   "type": "string"
+  },
+  "duration": {
+   "maximum": 30,
+   "minimum": 1,
+   "title": "Duration",
+   "type": "number"
+  },
+  "params": {
+   "items": {
+    "$ref": "#/$defs/Param"
+   },
+   "maxItems": 12,
+   "title": "Params",
+   "type": "array"
+  },
+  "objects": {
+   "items": {
+    "$ref": "#/$defs/SceneObject"
+   },
+   "maxItems": 40,
+   "title": "Objects",
+   "type": "array"
+  },
+  "goal": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/Goal"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "chemistry": {
+   "$ref": "#/$defs/Chemistry"
+  },
+  "interactions": {
+   "$ref": "#/$defs/Interactions"
+  },
+  "video": {
+   "$ref": "#/$defs/Video"
+  }
+ },
+ "required": [
+  "version",
+  "template",
+  "title",
+  "description",
+  "duration",
+  "params",
+  "objects",
+  "goal",
+  "chemistry",
+  "interactions",
+  "video"
+ ],
+ "title": "SceneDoc",
+ "type": "object"
+}
