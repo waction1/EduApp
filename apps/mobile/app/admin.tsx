@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { api } from "../src/api";
 import { useAction, useData } from "../src/hooks";
 import { useSession } from "../src/session";
-import { Badge, Button, Card, Field, Row, Screen, State, T } from "../src/ui";
+import { Badge, Button, Card, confirmAction, Field, Row, Screen, State, T } from "../src/ui";
 
 const ROLE: Record<Role, string> = { admin: "مدیر", teacher: "معلم", student: "دانش‌آموز" };
 type Request = { id: string; username: string; display_name: string; note: string; created_at: string };
@@ -39,8 +39,16 @@ function Users() {
   const [q, setQ] = useState("");
   const { data, error, loading, reload } = useData<AdminUser[]>(`/admin/users?q=${encodeURIComponent(q)}`);
   const action = useAction();
+  const [issued, setIssued] = useState<{ username: string; password: string } | null>(null);
   return (
     <>
+      {issued && (
+        <Card>
+          <T>{`رمز موقت @${issued.username} — فقط همین یک بار نمایش داده می‌شود. کاربر پس از ورود آن را تغییر دهد.`}</T>
+          <T testID="temp-password" selectable style={{ writingDirection: "ltr" }}>{issued.password}</T>
+          <Button small kind="ghost" title="بستن" onPress={() => setIssued(null)} />
+        </Card>
+      )}
       <Field label="جست‌وجوی کاربر" value={q} onChangeText={setQ} />
       <State loading={loading} error={error || action.error} retry={reload} />
       {data?.map((u) => (
@@ -51,6 +59,13 @@ function Users() {
             {!u.is_active && <Badge text="غیرفعال" tone="danger" />}
             {u.role !== "admin" && <Button small kind={u.is_active ? "danger" : "ghost"} title={u.is_active ? "غیرفعال‌سازی" : "فعال‌سازی"}
               onPress={() => action.run(async () => { await api.request(`/admin/users/${u.id}`, "PATCH", { is_active: !u.is_active }); await reload(); })} />}
+            {u.role !== "admin" && <Button small kind="ghost" title="بازنشانی رمز" label={`بازنشانی رمز ${u.display_name}`} onPress={async () => {
+              if (!(await confirmAction("رمز فعلی این کاربر باطل شود؟"))) return;
+              await action.run(async () => {
+                const { password } = await api.request<{ password: string }>(`/admin/users/${u.id}/reset-password`, "POST");
+                setIssued({ username: u.username, password });
+              });
+            }} />}
           </Row>
         </Card>
       ))}

@@ -4,10 +4,12 @@ import time
 from datetime import timedelta
 
 import pytest
+from fastapi.testclient import TestClient
 from PIL import Image
 
 from app.db import SessionLocal
 from app.grading import auto_score, total
+from app.main import app
 from app.models import Attempt, Quiz, now
 
 
@@ -199,3 +201,82 @@ def test_draft_quiz_is_hidden_until_its_owner_publishes_it(world):
     assert w.other.patch(url, json={"status": "published"}).status_code == 404
     assert w.teacher.patch(url, json={"status": "published"}).status_code == 200
     assert w.student.get(url).status_code == 200
+
+
+def upload_file(actor, content: bytes = b"hello") -> str:
+    response = actor.post("/api/uploads", files={"file": ("a.txt", content, "text/plain")})
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+def test_password_change_signs_out_other_devices(make):
+    first = make("pupil")
+    second = TestClient(app, headers={"X-Client": "mobile"})
+    token = second.post("/api/auth/login", json={"username": "pupil", "password": "password-123456"}).json()
+    second.headers["Authorization"] = f"Bearer {token['access_token']}"
+    wrong = {"current_password": "nope", "new_password": "another-pass-99"}
+    assert first.post("/api/auth/password", json=wrong).status_code == 400
+    done = first.post("/api/auth/password", json={**wrong, "current_password": "password-123456"})
+    assert done.status_code == 200
+    assert second.get("/api/auth/me").status_code == 401
+    first.client.headers["Authorization"] = f"Bearer {done.json()['access_token']}"
+    assert first.get("/api/auth/me").status_code == 200
+
+
+def test_admin_password_reset(make):
+    admin, student = make("boss", "admin"), make("forgetful")
+    other_admin = make("boss2", "admin")
+    assert student.post(f"/api/admin/users/{admin.id}/reset-password").status_code == 403
+    assert admin.post(f"/api/admin/users/{other_admin.id}/reset-password").status_code == 409
+    password = admin.post(f"/api/admin/users/{student.id}/reset-password").json()["password"]
+    assert student.get("/api/auth/me").status_code == 401
+    login = TestClient(app).post("/api/auth/login", json={"username": "forgetful", "password": password})
+    assert login.status_code == 200
+
+
+def test_stranger_cannot_lock_a_student_out(make):
+    make("target")
+    client = TestClient(app)
+    for _ in range(10):
+        client.post("/api/auth/login", json={"username": "target", "password": "x"}, headers={"X-Real-IP": "6.6.6.6"})
+    ok = client.post("/api/auth/login", json={"username": "target", "password": "password-123456"},
+                     headers={"X-Real-IP": "7.7.7.7"})
+    assert ok.status_code == 200
+
+
+def test_edit_assignment_and_purge_attachments(world):
+    handout, answer = upload_file(world.teacher), upload_file(world.student, b"answer")
+    base = {"title": "کار", "max_score": 20, "file_ids": [handout]}
+    item = world.teacher.post(f"/api/topics/{world.topic['id']}/assignments", json=base).json()
+    url = f"/api/assignments/{item['id']}"
+    assert world.other.put(url, json=base).status_code == 404
+    assert world.student.put(url, json=base).status_code == 403
+    assert world.student.post(f"{url}/submissions", json={"file_ids": [answer]}).status_code == 201
+    sent = world.teacher.get(url).json()["submissions"][0]
+    assert world.teacher.post(f"/api/submissions/{sent['id']}/grade", json={"score": 18}).status_code == 200
+    assert world.teacher.put(url, json={**base, "max_score": 10}).status_code == 409
+    changed = world.teacher.put(url, json={**base, "title": "کار تازه", "file_ids": []})
+    assert changed.json()["title"] == "کار تازه"
+    assert world.teacher.get(f"/api/uploads/{handout}/link").status_code == 404  # removed file is purged
+    assert world.student.get(f"/api/uploads/{answer}/link").status_code == 200
+    assert world.teacher.delete(url).status_code == 204
+    assert world.student.get(f"/api/uploads/{answer}/link").status_code == 404
+
+
+def test_deleting_a_course_purges_attachments(world):
+    handout = upload_file(world.teacher)
+    world.teacher.post(f"/api/topics/{world.topic['id']}/assignments", json={"title": "کار", "file_ids": [handout]})
+    assert world.teacher.delete(f"/api/courses/{world.course['id']}").status_code == 204
+    assert world.teacher.get(f"/api/uploads/{handout}/link").status_code == 404
+
+
+def test_edit_quiz_only_before_first_attempt(world):
+    question = {"type": "boolean", "text": "۱+۱=۲", "answer": True}
+    body = {"title": "آزمون", "status": "published", "questions": [question]}
+    quiz = world.teacher.post(f"/api/topics/{world.topic['id']}/quizzes", json=body).json()
+    url = f"/api/quizzes/{quiz['id']}"
+    assert world.student.put(url, json=body).status_code == 403
+    assert world.other.put(url, json=body).status_code == 404
+    assert world.teacher.put(url, json={**body, "title": "آزمون ۲"}).json()["title"] == "آزمون ۲"
+    assert world.student.post(f"{url}/attempts").status_code == 200
+    assert world.teacher.put(url, json=body).status_code == 409

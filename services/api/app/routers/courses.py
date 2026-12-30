@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..access import owned_chapter, owned_course, owned_topic, visible_course, visible_topic
+from ..cleanup import purge_orphans, topic_files
 from ..db import get_db
 from ..deps import audit, current_user, rate_limit, require
 from ..infra import delete_objects
@@ -69,6 +70,7 @@ def join(data: Join, user: User = Depends(require("student")), db: Session = Dep
     course = db.scalar(select(Course).where(Course.invite_code == data.code, Course.status == "published"))
     if not course:
         raise HTTPException(404, "کد دعوت معتبر نیست یا درس هنوز منتشر نشده است")
+    db.get(User, user.id, with_for_update=True)  # a double click must not insert twice
     exists = db.scalar(select(Enrollment.id).where(
         Enrollment.course_id == course.id, Enrollment.student_id == user.id))
     if not exists:
@@ -117,10 +119,12 @@ def delete_course(course_id: str, request: Request, user: User = Depends(require
     ids = list(db.scalars(select(Topic.id).join(Chapter, Chapter.id == Topic.chapter_id)
                           .where(Chapter.course_id == course.id)))
     keys = output_keys(db, ids)
+    files = topic_files(db, ids)
     audit(db, request, user.id, "course_deleted", course.id)
     db.delete(course)
     db.commit()
     delete_objects(keys)
+    purge_orphans(db, files)
 
 
 @router.get("/courses/{course_id}/students")
@@ -156,10 +160,12 @@ def patch_chapter(chapter_id: str, data: NodePatch, user: User = Depends(require
 @router.delete("/chapters/{chapter_id}", status_code=204)
 def delete_chapter(chapter_id: str, user: User = Depends(require("teacher")), db: Session = Depends(get_db)):
     chapter = owned_chapter(db, user, chapter_id)
-    keys = output_keys(db, list(db.scalars(select(Topic.id).where(Topic.chapter_id == chapter.id))))
+    ids = list(db.scalars(select(Topic.id).where(Topic.chapter_id == chapter.id)))
+    keys, files = output_keys(db, ids), topic_files(db, ids)
     db.delete(chapter)
     db.commit()
     delete_objects(keys)
+    purge_orphans(db, files)
 
 
 @router.post("/chapters/{chapter_id}/topics", status_code=201)
@@ -195,10 +201,11 @@ def patch_topic(topic_id: str, data: NodePatch, user: User = Depends(require("te
 @router.delete("/topics/{topic_id}", status_code=204)
 def delete_topic(topic_id: str, user: User = Depends(require("teacher")), db: Session = Depends(get_db)):
     topic = owned_topic(db, user, topic_id)
-    keys = output_keys(db, [topic.id])
+    keys, files = output_keys(db, [topic.id]), topic_files(db, [topic.id])
     db.delete(topic)
     db.commit()
     delete_objects(keys)
+    purge_orphans(db, files)
 
 
 @router.put("/courses/{course_id}/order")
@@ -222,6 +229,7 @@ def reorder(course_id: str, data: Order, user: User = Depends(require("teacher")
 @router.post("/topics/{topic_id}/complete")
 def complete(topic_id: str, user: User = Depends(require("student")), db: Session = Depends(get_db)):
     topic, course, _ = visible_topic(db, user, topic_id)
+    db.get(User, user.id, with_for_update=True)
     if not db.scalar(select(Progress.id).where(Progress.topic_id == topic.id, Progress.student_id == user.id)):
         db.add(Progress(topic_id=topic.id, student_id=user.id))
         db.commit()

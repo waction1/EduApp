@@ -17,8 +17,13 @@ export function useEvents(onEvent: (event: { type?: string }) => void, enabled =
         if (!isWeb) socket?.send(JSON.stringify({ token: api.accessToken() }));
       };
       socket.onmessage = (message) => handler.current(JSON.parse(String(message.data)));
-      socket.onclose = () => {
-        if (!closed) timer = setTimeout(connect, 3000);
+      socket.onclose = (event) => {
+        if (closed) return;
+        // 4401: the access token expired. Get a new one first, or every retry fails the same way.
+        const ready = event.code === 4401 ? api.refresh().catch(() => false) : Promise.resolve(true);
+        void ready.then(() => {
+          if (!closed) timer = setTimeout(connect, 3000);
+        });
       };
     };
     connect();

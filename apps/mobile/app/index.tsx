@@ -9,7 +9,7 @@ import { useSession } from "../src/session";
 import { Badge, Button, Card, Field, Progress, Row, Screen, State, T } from "../src/ui";
 
 function Courses({ teacher }: { teacher: boolean }) {
-  const { data, error, loading, reload } = useData<CourseSummary[]>("/courses");
+  const { data, error, loading, reload } = useData<CourseSummary[]>("/courses", true);
   const [value, setValue] = useState("");
   const action = useAction();
   const submit = () =>

@@ -7,11 +7,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..config import settings
+from ..cleanup import purge_orphans, topic_files
 from ..db import get_db
 from ..deps import audit, client_ip, current_user, rate_limit, require
 from ..infra import delete_objects
-from ..models import Course, Job, RefreshToken, Upload, TeacherRequest, User, new_id, now
-from ..schemas import DeleteAccount, Login, Refresh, Register, TeacherRequestIn
+from ..models import Chapter, Course, Job, RefreshToken, Topic, Upload, TeacherRequest, User, new_id, now
+from ..schemas import ChangePassword, DeleteAccount, Login, Refresh, Register, TeacherRequestIn
 from ..security import DUMMY_HASH, access_token, digest, hash_password, new_refresh, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -68,7 +69,9 @@ def register(data: Register, request: Request, response: Response, db: Session =
 @router.post("/login")
 def login(data: Login, request: Request, response: Response, db: Session = Depends(get_db)):
     rate_limit(f"login-ip:{client_ip(request)}", 60, 300)
-    rate_limit(f"login-user:{data.username}", 8, 300)
+    # the tight limit is per source, so a stranger cannot lock a student out; the wide one caps distributed guessing
+    rate_limit(f"login-user:{data.username}:{client_ip(request)}", 8, 300)
+    rate_limit(f"login-account:{data.username}", 100, 900)
     user = db.scalar(select(User).where(User.username == data.username))
     valid = verify_password(user.password_hash if user else DUMMY_HASH, data.password)
     if not user or not valid or not user.is_active:
@@ -147,10 +150,28 @@ def delete_me(data: DeleteAccount, request: Request, response: Response, user: U
         raise HTTPException(409, "تنها مدیر سامانه را نمی‌توان حذف کرد")
     keys = list(db.scalars(select(Job.output_key).where(Job.owner_id == user.id, Job.output_key.is_not(None))))
     keys += list(db.scalars(select(Upload.key).where(Upload.owner_id == user.id)))
+    topic_ids = list(db.scalars(select(Topic.id).join(Chapter, Chapter.id == Topic.chapter_id)
+                                .join(Course, Course.id == Chapter.course_id).where(Course.teacher_id == user.id)))
+    files = topic_files(db, topic_ids)  # includes what students attached inside this teacher's courses
     for course in db.scalars(select(Course).where(Course.teacher_id == user.id)):
         db.delete(course)
     audit(db, request, None, "account_deleted")
     db.delete(user)
     db.commit()
     delete_objects(keys)
+    purge_orphans(db, files)
     clear_cookies(response)
+
+
+@router.post("/password")
+def change_password(data: ChangePassword, request: Request, response: Response,
+                    user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Signs out every other device and starts a fresh session for this one."""
+    rate_limit(f"password:{user.id}", 5, 900)
+    if not verify_password(user.password_hash, data.current_password):
+        raise HTTPException(400, "رمز فعلی نادرست است")
+    user.password_hash = hash_password(data.new_password)
+    db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+               .values(revoked_at=now()))
+    audit(db, request, user.id, "password_changed", user.id)
+    return start_session(db, request, response, user)

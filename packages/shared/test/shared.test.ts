@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   checkMolecule, compileFormula, computeFrame, createApi, cycleBond, defaultCamera, defaultParams, faDigits, goalReached, hitTest,
-  latinDigits, MOLECULES, orbit, parseJalali, physics, project, REACTIONS, shells, toJalali, unproject, videoState, type SceneDoc, type Vec3,
+  latinDigits, MOLECULES, orbit, parseJalali, toJalaliInput, physics, project, REACTIONS, shells, toJalali, unproject, videoState, type SceneDoc, type Vec3,
 } from "../src";
 import cases from "./formula_cases.json";
 
@@ -128,6 +128,11 @@ describe("persian and api", () => {
     expect(toJalali(2024, 3, 20)).toEqual([1403, 1, 1]);
     expect(toJalali(2025, 3, 20)).toEqual([1403, 12, 30]);
     expect(toJalali(2026, 3, 21)).toEqual([1405, 1, 1]);
+  });
+  it("pre-fills edit forms with the same instant", () => {
+    const iso = parseJalali("1405/07/01 09:05")!;
+    expect(toJalaliInput(iso)).toBe("۱۴۰۵/۰۷/۰۱ ۰۹:۰۵");
+    expect(parseJalali(toJalaliInput(iso))).toBe(iso);
   });
   it("parses jalali input and round-trips", () => {
     const date = new Date(parseJalali("۱۴۰۵/۱۰/۲۰ 08:30")!);

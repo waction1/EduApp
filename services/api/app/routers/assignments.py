@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..access import NOT_FOUND, owned_topic, visible_topic
+from ..cleanup import assignment_files, purge_orphans
 from ..db import get_db
 from ..deps import current_user, rate_limit, require
 from ..models import Assignment, Chapter, Enrollment, Submission, Topic, User, now
@@ -109,8 +110,28 @@ def delete(assignment_id: str, user: User = Depends(require("teacher")), db: Ses
     assignment, _, owner = find(db, user, assignment_id)
     if not owner:
         raise NOT_FOUND
+    files = assignment_files(db, [assignment.id])
     db.delete(assignment)
     db.commit()
+    purge_orphans(db, files)
+
+
+@router.put("/assignments/{assignment_id}")
+def update(assignment_id: str, data: AssignmentIn, user: User = Depends(require("teacher")),
+           db: Session = Depends(get_db)):
+    assignment, _, owner = find(db, user, assignment_id)
+    if not owner:
+        raise NOT_FOUND
+    own_uploads(db, user, data.file_ids)
+    highest = db.scalar(select(func.max(Submission.score)).where(Submission.assignment_id == assignment.id))
+    if highest is not None and data.max_score < highest:
+        raise HTTPException(409, "بیشینه‌ی نمره نمی‌تواند از نمره‌های ثبت‌شده کمتر باشد")
+    removed = set(assignment.file_ids) - set(data.file_ids)
+    for key, value in data.model_dump().items():
+        setattr(assignment, key, value)
+    db.commit()
+    purge_orphans(db, removed)
+    return public_assignment(db, assignment)
 
 
 @router.post("/assignments/{assignment_id}/submissions", status_code=201)
@@ -123,6 +144,7 @@ def submit(assignment_id: str, data: SubmissionIn, user: User = Depends(require(
     if data.lab_state is not None and len(str(data.lab_state)) > 8000:
         raise HTTPException(413, "حالت آزمایشگاه بیش از حد بزرگ است")
     own_uploads(db, user, data.file_ids)
+    db.get(User, user.id, with_for_update=True)  # two quick sends must get two version numbers
     latest = db.scalar(select(Submission).where(
         Submission.assignment_id == assignment.id, Submission.student_id == user.id)
         .order_by(Submission.version.desc()).limit(1))

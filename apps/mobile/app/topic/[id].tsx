@@ -13,7 +13,7 @@ import { VideoPlayer } from "../../src/VideoPlayer";
 export default function TopicPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useSession();
-  const { data: topic, error, loading, reload } = useData<Topic>(`/topics/${id}`);
+  const { data: topic, error, loading, reload } = useData<Topic>(`/topics/${id}`, true);
   const action = useAction();
   if (!topic) return <Screen title="سرفصل" back><State loading={loading} error={error} retry={reload} /></Screen>;
   return (

@@ -1,4 +1,4 @@
-import { latinDigits, parseJalali } from "@danesh/shared";
+import { latinDigits, parseJalali, toJalaliInput } from "@danesh/shared";
 import { useState } from "react";
 import { api } from "./api";
 import { FilePicker, type FileInfo } from "./files";
@@ -14,24 +14,26 @@ function date(input: string): string | null {
 }
 const DATE_HINT = "تاریخ شمسی، مثل ۱۴۰۵/۱۰/۲۰ ۲۳:۵۹ (اختیاری)";
 
-export function AssignmentForm({ topicId, onDone }: { topicId: string; onDone: () => void }) {
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [due, setDue] = useState("");
-  const [score, setScore] = useState("20");
-  const [files, setFiles] = useState<FileInfo[]>([]);
+export interface ExistingAssignment { id: string; topic_id: string; title: string; body: string; due_at: string | null; max_score: number; files: FileInfo[] }
+
+export function AssignmentForm({ topicId, existing, onDone }: { topicId: string; existing?: ExistingAssignment; onDone: () => void }) {
+  const [title, setTitle] = useState(existing?.title ?? "");
+  const [body, setBody] = useState(existing?.body ?? "");
+  const [due, setDue] = useState(existing?.due_at ? toJalaliInput(existing.due_at) : "");
+  const [score, setScore] = useState(String(existing?.max_score ?? 20));
+  const [files, setFiles] = useState<FileInfo[]>(existing?.files ?? []);
   const [invalid, setInvalid] = useState<string | null>(null);
   const action = useAction();
   return (
     <Card>
-      <T variant="heading">تکلیف تازه</T>
+      <T variant="heading">{existing ? "ویرایش تکلیف" : "تکلیف تازه"}</T>
       <Field testID="assignment-title" label="عنوان تکلیف" value={title} onChangeText={setTitle} />
       <Field testID="assignment-body" label="شرح" multiline value={body} onChangeText={setBody} />
       <Field label={`مهلت — ${DATE_HINT}`} ltr value={due} onChangeText={setDue} />
       <Field label="بیشینه‌ی نمره" ltr keyboardType="numeric" value={score} onChangeText={setScore} />
       <FilePicker files={files} onChange={setFiles} />
       {(invalid || action.error) && <T tone="danger">{invalid || action.error}</T>}
-      <Button testID="assignment-create" title="ساخت تکلیف" disabled={!title.trim()} onPress={() => {
+      <Button testID="assignment-create" title={existing ? "ذخیره‌ی تغییرات" : "ساخت تکلیف"} disabled={!title.trim()} onPress={() => {
         let due_at: string | null;
         try {
           due_at = date(due);
@@ -40,8 +42,12 @@ export function AssignmentForm({ topicId, onDone }: { topicId: string; onDone: (
         }
         setInvalid(null);
         return action.run(async () => {
-          await api.request(`/topics/${topicId}/assignments`, "POST", { title, body, due_at, max_score: Number(latinDigits(score)), file_ids: files.map((f) => f.id) });
-          setTitle(""); setBody(""); setFiles([]);
+          const payload = { title, body, due_at, max_score: Number(latinDigits(score)), file_ids: files.map((f) => f.id) };
+          if (existing) await api.request(`/assignments/${existing.id}`, "PUT", payload);
+          else {
+            await api.request(`/topics/${topicId}/assignments`, "POST", payload);
+            setTitle(""); setBody(""); setFiles([]);
+          }
           onDone();
         });
       }} />
@@ -53,14 +59,24 @@ type Draft = { type: "choice" | "boolean" | "numeric" | "essay"; text: string; o
 const blank = (type: Draft["type"]): Draft => ({ type, text: "", options: "", answer: type === "boolean" ? "true" : "1", tolerance: "0", points: "1" });
 const KINDS = { choice: "چندگزینه‌ای", boolean: "درست/غلط", numeric: "عددی", essay: "تشریحی" } as const;
 
-export function QuizForm({ path, onDone }: { path: string; onDone: () => void }) {
-  const [title, setTitle] = useState("");
-  const [minutes, setMinutes] = useState("15");
-  const [attempts, setAttempts] = useState("1");
-  const [opens, setOpens] = useState("");
-  const [closes, setCloses] = useState("");
-  const [shuffle, setShuffle] = useState(true);
-  const [questions, setQuestions] = useState<Draft[]>([]);
+export interface ExistingQuiz {
+  id: string; title: string; duration_minutes: number; max_attempts: number; shuffle: boolean; opens_at: string | null; closes_at: string | null;
+  questions: { type: Draft["type"]; text: string; options: string[]; answer: boolean | number | null; tolerance: number; points: number }[];
+}
+
+const toDraft = (q: ExistingQuiz["questions"][number]): Draft => ({
+  type: q.type, text: q.text, options: q.options.join("\n"), tolerance: String(q.tolerance), points: String(q.points),
+  answer: q.type === "choice" ? String(Number(q.answer) + 1) : String(q.answer ?? ""),
+});
+
+export function QuizForm({ path, existing, onDone }: { path: string; existing?: ExistingQuiz; onDone: () => void }) {
+  const [title, setTitle] = useState(existing?.title ?? "");
+  const [minutes, setMinutes] = useState(String(existing?.duration_minutes ?? 15));
+  const [attempts, setAttempts] = useState(String(existing?.max_attempts ?? 1));
+  const [opens, setOpens] = useState(existing?.opens_at ? toJalaliInput(existing.opens_at) : "");
+  const [closes, setCloses] = useState(existing?.closes_at ? toJalaliInput(existing.closes_at) : "");
+  const [shuffle, setShuffle] = useState(existing?.shuffle ?? true);
+  const [questions, setQuestions] = useState<Draft[]>(existing?.questions.map(toDraft) ?? []);
   const [invalid, setInvalid] = useState<string | null>(null);
   const action = useAction();
   const patch = (i: number, change: Partial<Draft>) => setQuestions(questions.map((q, j) => (i === j ? { ...q, ...change } : q)));
@@ -75,7 +91,7 @@ export function QuizForm({ path, onDone }: { path: string; onDone: () => void })
     }
     setInvalid(null);
     return action.run(async () => {
-      await api.request(path, "POST", {
+      await api.request(existing ? `/quizzes/${existing.id}` : path, existing ? "PUT" : "POST", {
         title, status, opens_at, closes_at, shuffle, duration_minutes: number(minutes), max_attempts: number(attempts),
         questions: questions.map((q) => {
           const options = q.type === "choice" ? q.options.split("\n").map((o) => o.trim()).filter(Boolean) : [];
@@ -83,13 +99,13 @@ export function QuizForm({ path, onDone }: { path: string; onDone: () => void })
           return { type: q.type, text: q.text, options, answer, tolerance: number(q.tolerance), points: number(q.points) };
         }),
       });
-      setTitle(""); setQuestions([]);
+      if (!existing) { setTitle(""); setQuestions([]); }
       onDone();
     });
   };
   return (
     <Card>
-      <T variant="heading">آزمون تازه</T>
+      <T variant="heading">{existing ? "ویرایش آزمون" : "آزمون تازه"}</T>
       <Field testID="quiz-title" label="عنوان آزمون" value={title} onChangeText={setTitle} />
       <Row>
         <Field label="مدت (دقیقه)" ltr keyboardType="numeric" value={minutes} onChangeText={setMinutes} />
@@ -128,7 +144,7 @@ export function QuizForm({ path, onDone }: { path: string; onDone: () => void })
       </Row>
       {(invalid || action.error) && <T tone="danger">{invalid || action.error}</T>}
       <Row>
-        <Button testID="quiz-publish" title="ساخت و انتشار" disabled={!title.trim() || !questions.length} onPress={() => save("published")} />
+        <Button testID="quiz-publish" title={existing ? "ذخیره و انتشار" : "ساخت و انتشار"} disabled={!title.trim() || !questions.length} onPress={() => save("published")} />
         <Button kind="ghost" title="ذخیره‌ی پیش‌نویس" disabled={!title.trim() || !questions.length} onPress={() => save("draft")} />
       </Row>
     </Card>

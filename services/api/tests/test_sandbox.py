@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 
 import pytest
@@ -14,7 +15,8 @@ spec = importlib.util.spec_from_file_location("runner", os.path.join(ROOT, "serv
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 
-available = subprocess.run(["docker", "image", "inspect", runner.IMAGE], capture_output=True).returncode == 0
+available = shutil.which("docker") is not None and subprocess.run(
+    ["docker", "image", "inspect", runner.IMAGE], capture_output=True).returncode == 0
 pytestmark = pytest.mark.skipif(not available, reason="sandbox image not built")
 
 

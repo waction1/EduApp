@@ -1,3 +1,5 @@
+import secrets
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -6,6 +8,7 @@ from ..db import get_db
 from ..deps import audit, require
 from ..models import AuditLog, RefreshToken, TeacherRequest, User, now
 from ..schemas import Decision, UserPatch
+from ..security import hash_password
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 admin_only = require("admin")
@@ -58,6 +61,23 @@ def patch_user(user_id: str, data: UserPatch, request: Request, admin: User = De
     audit(db, request, admin.id, "user_enabled" if data.is_active else "user_disabled", user.id)
     db.commit()
     return {"is_active": user.is_active}
+
+
+@router.post("/users/{user_id}/reset-password")
+def reset_password(user_id: str, request: Request, admin: User = Depends(admin_only), db: Session = Depends(get_db)):
+    """Account recovery without collecting e-mail or phone: a one-off password shown once to the admin."""
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(404, "کاربر پیدا نشد")
+    if user.role == "admin":
+        raise HTTPException(409, "رمز مدیر از این مسیر بازنشانی نمی‌شود")
+    password = secrets.token_urlsafe(12)
+    user.password_hash = hash_password(password)
+    db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+               .values(revoked_at=now()))
+    audit(db, request, admin.id, "password_reset", user.id)
+    db.commit()
+    return {"password": password}
 
 
 @router.get("/audit")

@@ -32,6 +32,11 @@ class DeleteAccount(Body):
     password: Annotated[str, Field(max_length=128)]
 
 
+class ChangePassword(Body):
+    current_password: Annotated[str, Field(max_length=128)]
+    new_password: Password
+
+
 class TeacherRequestIn(Body):
     note: Annotated[str, Field(max_length=300)] = ""
 

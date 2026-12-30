@@ -11,6 +11,9 @@ export default function Account() {
   const [note, setNote] = useState("");
   const [password, setPassword] = useState("");
   const action = useAction();
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [changed, setChanged] = useState(false);
   if (!user) return null;
   return (
     <Screen title="حساب کاربری" back>
@@ -40,6 +43,18 @@ export default function Account() {
           )}
         </Card>
       )}
+      <Card>
+        <T variant="heading">تغییر رمز</T>
+        <Field testID="current-password" label="رمز فعلی" ltr secureTextEntry value={current} onChangeText={setCurrent} />
+        <Field testID="new-password" label="رمز تازه (دست‌کم ۸ نویسه)" ltr secureTextEntry value={next} onChangeText={setNext} />
+        {changed && <T tone="success" accessibilityLiveRegion="polite">رمز تغییر کرد و دستگاه‌های دیگر خارج شدند.</T>}
+        <Button testID="change-password" title="تغییر رمز" disabled={!current || next.length < 8} onPress={async () => {
+          setChanged(false);
+          if (await action.run(() => api.request("/auth/password", "POST", { current_password: current, new_password: next }))) {
+            setCurrent(""); setNext(""); setChanged(true);
+          }
+        }} />
+      </Card>
       <Card>
         <T variant="heading" tone="danger">حذف حساب</T>
         <T tone="muted">حساب و همه‌ی داده‌های وابسته برای همیشه حذف می‌شود.</T>

@@ -1,0 +1,11 @@
+**/node_modules
+**/.expo
+**/dist
+**/__pycache__
+**/.ruff_cache
+**/.pytest_cache
+.git
+.env
+.env.*
+backups
+e2e/results

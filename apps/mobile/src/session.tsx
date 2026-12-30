@@ -1,6 +1,7 @@
-import type { User } from "@danesh/shared";
+import { ApiError, type User } from "@danesh/shared";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { api } from "./api";
+import { forgetAll, recall, remember } from "./offline";
 
 interface Session {
   user: User | null;
@@ -16,9 +17,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const reload = useCallback(async () => {
     try {
-      setUser(await api.request<User>("/auth/me"));
-    } catch {
-      setUser(null);
+      const me = await api.request<User>("/auth/me");
+      setUser(me);
+      await remember("me", me);
+    } catch (e) {
+      // Only a missing network keeps the cached profile; the server still authorises every request.
+      setUser(e instanceof ApiError && e.status === 0 ? await recall<User>("me") : null);
     } finally {
       setReady(true);
     }
@@ -28,8 +32,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [reload]);
   const signOut = async () => {
     await api.logout().catch(() => undefined);
+    await forgetAll();
     setUser(null);
   };
-  return <Context.Provider value={{ user, ready, reload, signOut, clear: () => setUser(null) }}>{children}</Context.Provider>;
+  const clear = () => {
+    void forgetAll();
+    setUser(null);
+  };
+  return <Context.Provider value={{ user, ready, reload, signOut, clear }}>{children}</Context.Provider>;
 }
 export const useSession = () => useContext(Context);

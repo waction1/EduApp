@@ -51,20 +51,24 @@ export function createApi({ baseUrl, mode, store, readCookie, fetcher }: ApiOpti
 
   /** Single-flight: refresh tokens rotate, so two parallel refreshes would revoke the session. */
   function refresh(): Promise<boolean> {
-    refreshing ??= (async () => {
-      const token = mode === "mobile" ? await store?.get() : null;
-      if (mode === "mobile" && !token) return false;
-      const response = await raw("/auth/refresh", "POST", token ? { refresh_token: token } : {});
-      if (!response.ok) {
-        if (response.status === 401) await store?.set(null);
-        return false;
-      }
-      await keepTokens(await response.json());
-      return true;
-    })().finally(() => {
+    // Browser tabs share one refresh cookie, so they also need to take turns.
+    const locks = (globalThis.navigator as { locks?: { request<T>(name: string, run: () => Promise<T>): Promise<T> } } | undefined)?.locks;
+    refreshing ??= (mode === "web" && locks ? locks.request("danesh.refresh", rotate) : rotate()).finally(() => {
       refreshing = null;
     });
     return refreshing;
+  }
+
+  async function rotate(): Promise<boolean> {
+    const token = mode === "mobile" ? await store?.get() : null;
+    if (mode === "mobile" && !token) return false;
+    const response = await raw("/auth/refresh", "POST", token ? { refresh_token: token } : {});
+    if (!response.ok) {
+      if (response.status === 401) await store?.set(null);
+      return false;
+    }
+    await keepTokens(await response.json());
+    return true;
   }
 
   async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
@@ -73,7 +77,7 @@ export function createApi({ baseUrl, mode, store, readCookie, fetcher }: ApiOpti
     if (response.status === 401 && !isLogin && (await refresh())) response = await raw(path, method, body);
     const data = response.status === 204 ? null : await response.json().catch(() => null);
     if (!response.ok) throw new ApiError(response.status, data?.detail ?? "خطای سرور");
-    if (isLogin) await keepTokens(data);
+    if (isLogin || path === "/auth/password") await keepTokens(data);
     return data as T;
   }
 

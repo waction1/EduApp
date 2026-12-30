@@ -32,7 +32,7 @@ function Students({ courseId }: { courseId: string }) {
 
 export default function CoursePage() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: course, error, loading, reload } = useData<Course>(`/courses/${id}`);
+  const { data: course, error, loading, reload } = useData<Course>(`/courses/${id}`, true);
   const action = useAction();
   if (!course) return <Screen title="درس" back><State loading={loading} error={error} retry={reload} /></Screen>;
 

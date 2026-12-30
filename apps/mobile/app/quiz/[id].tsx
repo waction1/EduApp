@@ -4,6 +4,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import type { QuizSummary } from "../../src/Activities";
 import { api } from "../../src/api";
+import { QuizForm, type ExistingQuiz } from "../../src/forms";
 import { useAction, useData } from "../../src/hooks";
 import { Badge, Button, Card, confirmAction, Field, Row, Screen, State, T } from "../../src/ui";
 import { useAttempt, type Answer, type Attempt } from "../../src/useAttempt";
@@ -76,6 +77,7 @@ function Result({ id, teacher, reload }: { id: string | Attempt; teacher?: boole
 function Body({ quiz, reload }: { quiz: Detail; reload: () => Promise<void> }) {
   const exam = useAttempt(quiz.id, () => void reload());
   const action = useAction();
+  const [editing, setEditing] = useState(false);
   const info = (
     <Card>
       <T>{`${faNumber(quiz.question_count, 0)} سؤال — ${faNumber(quiz.duration_minutes, 0)} دقیقه — ${faNumber(quiz.points)} نمره — ${faNumber(quiz.max_attempts, 0)} بار مجاز`}</T>
@@ -93,6 +95,8 @@ function Body({ quiz, reload }: { quiz: Detail; reload: () => Promise<void> }) {
           await api.request(`/quizzes/${quiz.id}`, "PATCH", { status: quiz.status === "published" ? "draft" : "published" });
           await reload();
         })} />
+        {quiz.attempts.length === 0 && <Button small kind="ghost" testID="quiz-edit" title={editing ? "بستن ویرایش" : "ویرایش آزمون"} onPress={() => setEditing(!editing)} />}
+        {editing && <QuizForm path="" existing={quiz as unknown as ExistingQuiz} onDone={() => { setEditing(false); void reload(); }} />}
         <Button small kind="danger" title="حذف آزمون" onPress={async () => {
           if (await confirmAction("آزمون و همه‌ی پاسخ‌ها حذف شود؟") && await action.run(() => api.request(`/quizzes/${quiz.id}`, "DELETE"))) router.back();
         }} />
@@ -145,7 +149,7 @@ function Body({ quiz, reload }: { quiz: Detail; reload: () => Promise<void> }) {
 
 export default function QuizPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, error, loading, reload } = useData<Detail>(`/quizzes/${id}`);
+  const { data, error, loading, reload } = useData<Detail>(`/quizzes/${id}`, true);
   return (
     <Screen title={data?.title ?? "آزمون"} back>
       {data ? <Body quiz={data} reload={reload} /> : <State loading={loading} error={error} retry={reload} />}

@@ -51,6 +51,14 @@ export function parseJalali(input: string): string | null {
   return null;
 }
 
+/** ISO → the text parseJalali accepts, used to pre-fill edit forms. */
+export function toJalaliInput(iso: string): string {
+  const date = new Date(iso);
+  const [y, m, d] = toJalali(date.getFullYear(), date.getMonth() + 1, date.getDate());
+  const two = (n: number) => String(n).padStart(2, "0");
+  return faDigits(`${y}/${two(m)}/${two(d)} ${two(date.getHours())}:${two(date.getMinutes())}`);
+}
+
 const MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
 
 export function faDate(iso: string, withTime = false): string {

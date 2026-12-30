@@ -3,6 +3,7 @@ import { ApiError } from "@danesh/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { message } from "./hooks";
+import { useSession } from "./session";
 
 export type Answer = boolean | number | string | null;
 export interface Attempt {
@@ -25,7 +26,9 @@ export function useAttempt(quizId: string, onFinished: () => void) {
   const dirty = useRef(false);
   const latest = useRef({ attempt, answers });
   latest.current = { attempt, answers };
-  const cacheKey = `exam.${quizId}`;
+  const userId = useSession().user?.id ?? "";
+  // "offline." prefix: wiped on sign-out. Keyed by user so nobody inherits another person's answers.
+  const cacheKey = `offline.exam.${userId}.${quizId}`;
 
   const open = useCallback(async (value: Attempt, local?: Record<string, Answer>) => {
     const merged = { ...value.answers, ...local };

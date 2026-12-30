@@ -45,6 +45,8 @@ danesh/
 |---|---|---|
 | POST /auth/register, /auth/login, /auth/refresh, /auth/logout | عمومی | ثبت‌نام فقط دانش‌آموز می‌سازد |
 | GET /auth/me ، DELETE /auth/me | کاربر | حذف حساب با تأیید رمز |
+| POST /auth/password | کاربر | تغییر رمز؛ همه‌ی نشست‌های دیگر باطل می‌شوند |
+| POST /admin/users/{id}/reset-password | مدیر | رمز موقت یک‌بارنمایش؛ برای حساب مدیر مجاز نیست |
 | POST /auth/teacher-request | دانش‌آموز | درخواست معلمی |
 | GET /admin/teacher-requests ، POST /admin/teacher-requests/{id} | مدیر | تأیید یا رد |
 | GET /admin/users ، PATCH /admin/users/{id} ، GET /admin/audit | مدیر | |
@@ -72,9 +74,9 @@ JSON Schema در `packages/shared/scene.schema.json` و اعتبارسنجی س�
 | مسیر | توضیح |
 |---|---|
 | POST /uploads ، GET /uploads/{id}/link | تصویر، PDF، متن تا ۵MB؛ لینک موقت پس از بررسی مجوز |
-| GET/POST /topics/{id}/assignments ، GET/DELETE /assignments/{id} | |
+| GET/POST /topics/{id}/assignments ، GET/PUT/DELETE /assignments/{id} | |
 | POST /assignments/{id}/submissions ، POST /submissions/{id}/grade | تاریخچه، نمره، درخواست اصلاح |
-| GET/POST /topics/{id}/quizzes و /chapters/{id}/quizzes ، GET/PATCH/DELETE /quizzes/{id} | |
+| GET/POST /topics/{id}/quizzes و /chapters/{id}/quizzes ، GET/PATCH/PUT/DELETE /quizzes/{id} | PUT فقط پیش از اولین تلاش |
 | POST /quizzes/{id}/attempts ، GET /attempts/{id} ، PUT /attempts/{id}/answers ، POST /attempts/{id}/submit | زمان و نمره فقط در سرور |
 | GET /threads ، POST /topics/{id}/threads ، GET/PATCH /threads/{id} ، POST /threads/{id}/messages | هنگام آزمون: ۴۲۳ |
 | GET /notifications ، POST /notifications/read | |

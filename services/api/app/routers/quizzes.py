@@ -203,6 +203,21 @@ def set_status(quiz_id: str, data: StatusIn, user: User = Depends(require("teach
     return summary(quiz)
 
 
+@router.put("/quizzes/{quiz_id}")
+def update_quiz(quiz_id: str, data: QuizIn, user: User = Depends(require("teacher")), db: Session = Depends(get_db)):
+    quiz, owner = quiz_access(db, user, quiz_id)
+    if not owner:
+        raise NOT_FOUND
+    db.get(Quiz, quiz.id, with_for_update=True)
+    if db.scalar(select(Attempt.id).where(Attempt.quiz_id == quiz.id).limit(1)):
+        raise HTTPException(409, "این آزمون شرکت‌کننده دارد و پرسش‌های آن قابل تغییر نیست")
+    for key, value in data.model_dump(exclude={"questions"}).items():
+        setattr(quiz, key, value)
+    quiz.questions = stored_questions(data)
+    db.commit()
+    return summary(quiz)
+
+
 @router.delete("/quizzes/{quiz_id}", status_code=204)
 def delete_quiz(quiz_id: str, user: User = Depends(require("teacher")), db: Session = Depends(get_db)):
     quiz, owner = quiz_access(db, user, quiz_id)
@@ -216,6 +231,7 @@ def delete_quiz(quiz_id: str, user: User = Depends(require("teacher")), db: Sess
 def start(quiz_id: str, user: User = Depends(require("student")), db: Session = Depends(get_db)):
     quiz, _ = quiz_access(db, user, quiz_id)
     db.get(User, user.id, with_for_update=True)  # serialise concurrent "start" clicks of one student
+    db.get(Quiz, quiz.id, with_for_update={"read": True})  # the teacher cannot swap questions mid-start
     attempts = list(db.scalars(select(Attempt).where(Attempt.quiz_id == quiz.id, Attempt.student_id == user.id)))
     settle(db, quiz, attempts)
     running = next((a for a in attempts if a.status == "in_progress"), None)
