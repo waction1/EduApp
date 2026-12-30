@@ -10,6 +10,8 @@ COPY services/renderer/package.json services/renderer/
 RUN npm ci --workspace @danesh/renderer --workspace @danesh/shared
 COPY packages/shared packages/shared
 COPY services/renderer services/renderer
+ADD --chmod=644 https://github.com/rastikerdar/vazirmatn/raw/master/fonts/ttf/Vazirmatn-Regular.ttf services/renderer/public/Vazirmatn-Regular.ttf
+ADD --chmod=644 https://github.com/rastikerdar/vazirmatn/raw/master/fonts/ttf/Vazirmatn-Bold.ttf services/renderer/public/Vazirmatn-Bold.ttf
 WORKDIR /srv/services/renderer
 # download the headless browser and pre-build the composition so the runtime needs no network or writes
 RUN node -e "import('@remotion/renderer').then(r => r.ensureBrowser())" \
