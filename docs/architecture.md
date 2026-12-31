@@ -58,6 +58,11 @@ danesh/
 | PUT /courses/{id}/order | معلم مالک | ترتیب فصل‌ها و سرفصل‌ها |
 | POST /topics/{id}/complete | دانش‌آموز عضو | |
 | GET /templates | معلم | قالب‌های کد |
+| GET /dashboard | معلم، دانش‌آموز | آمار و کارهای پیش رو / در انتظار تصحیح (فقط داده‌ی خود کاربر) |
+| GET /courses/{id}/gradebook | معلم مالک | نمره‌ی همه‌ی تکلیف‌ها و آزمون‌ها |
+| POST /courses/{id}/announcements | معلم مالک | اعلان به اعضای درس منتشرشده (۱۰ بار در ۱۰ دقیقه) |
+| POST /courses/{id}/invite-code | معلم مالک | کد تازه؛ کد قبلی باطل می‌شود |
+| DELETE /courses/{id}/students/{student_id} | معلم مالک | حذف عضو از درس |
 | POST /topics/{id}/jobs ، GET /topics/{id}/jobs ، GET /jobs/{id} | معلم مالک | manim یا scene_compile یا scene_video |
 | POST /jobs/{id}/publish | معلم مالک | اتصال خروجی به سرفصل |
 | GET /jobs/{id}/link | مالک یا عضو (فقط منتشرشده) | لینک امضاشده‌ی موقت |

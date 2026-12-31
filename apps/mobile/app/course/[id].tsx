@@ -4,8 +4,9 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { QuizList } from "../../src/Activities";
 import { api } from "../../src/api";
+import { accentFor } from "../../src/theme";
 import { useAction, useData } from "../../src/hooks";
-import { Badge, Button, Card, confirmAction, Field, Progress, Row, Screen, State, T } from "../../src/ui";
+import { Badge, Button, Card, confirmAction, Field, Icon, Progress, Row, Screen, State, T } from "../../src/ui";
 
 function AddForm({ label, testID, onAdd }: { label: string; testID: string; onAdd: (title: string) => Promise<unknown> }) {
   const [title, setTitle] = useState("");
@@ -19,13 +20,43 @@ function AddForm({ label, testID, onAdd }: { label: string; testID: string; onAd
 
 function Students({ courseId }: { courseId: string }) {
   const { data, error, loading, reload } = useData<{ id: string; display_name: string; progress: number }[]>(`/courses/${courseId}/students`);
+  const action = useAction();
   return (
     <Card>
-      <T variant="heading">دانش‌آموزان</T>
-      <State loading={loading} error={error} retry={reload} empty={data?.length === 0 ? "هنوز کسی عضو نشده است." : undefined} />
+      <Row style={{ justifyContent: "space-between" }}>
+        <T variant="heading">دانش‌آموزان</T>
+        <Button small kind="ghost" icon="grid-outline" testID="gradebook" title="دفتر نمره" onPress={() => router.push(`/gradebook/${courseId}`)} />
+      </Row>
+      <State loading={loading} error={error || action.error} retry={reload} empty={data?.length === 0 ? "هنوز کسی عضو نشده است." : undefined} />
       {data?.map((s) => (
-        <View key={s.id}><T>{s.display_name}</T><Progress value={s.progress} /></View>
+        <View key={s.id} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ flex: 1 }}><T>{s.display_name}</T><Progress value={s.progress} /></View>
+          <Button small kind="danger" title="" icon="person-remove-outline" label={`حذف ${s.display_name} از درس`} testID={`remove-${s.display_name}`} onPress={async () => {
+            if (await confirmAction(`«${s.display_name}» از این درس حذف شود؟`)) {
+              await action.run(async () => { await api.request(`/courses/${courseId}/students/${s.id}`, "DELETE"); await reload(); });
+            }
+          }} />
+        </View>
       ))}
+    </Card>
+  );
+}
+
+function Announce({ courseId }: { courseId: string }) {
+  const [text, setText] = useState("");
+  const [sent, setSent] = useState<number | null>(null);
+  const action = useAction();
+  return (
+    <Card>
+      <T variant="heading">اطلاعیه برای کلاس</T>
+      <Field label="متن اطلاعیه (حداکثر ۲۰۰ نویسه)" multiline maxLength={200} value={text} onChangeText={(v) => { setText(v); setSent(null); }} testID="announcement" />
+      {action.error && <T tone="danger">{action.error}</T>}
+      {sent !== null && <T tone="success" accessibilityLiveRegion="polite">{`برای ${faNumber(sent, 0)} دانش‌آموز فرستاده شد.`}</T>}
+      <Button small icon="megaphone-outline" testID="announce" title="ارسال اطلاعیه" disabled={!text.trim()} onPress={() => action.run(async () => {
+        const result = await api.request<{ sent: number }>(`/courses/${courseId}/announcements`, "POST", { text });
+        setText("");
+        setSent(result.sent);
+      })} />
     </Card>
   );
 }
@@ -58,21 +89,28 @@ export default function CoursePage() {
   const controls = (path: string, item: { title: string; status: string }, onMove: (d: number) => unknown) => (
     <Row>
       <Button small kind="ghost" testID={`publish-${item.title}`} title={item.status === "published" ? "پیش‌نویس کردن" : "انتشار"} onPress={() => toggle(path, item.status)} />
-      <Button small kind="ghost" title="↑" label={`بالا بردن ${item.title}`} onPress={() => onMove(-1)} />
-      <Button small kind="ghost" title="↓" label={`پایین بردن ${item.title}`} onPress={() => onMove(1)} />
-      <Button small kind="danger" title="حذف" label={`حذف ${item.title}`} onPress={() => remove(path, item.title)} />
+      <Button small kind="ghost" title="" icon="arrow-up" label={`بالا بردن ${item.title}`} onPress={() => onMove(-1)} />
+      <Button small kind="ghost" title="" icon="arrow-down" label={`پایین بردن ${item.title}`} onPress={() => onMove(1)} />
+      <Button small kind="danger" title="" icon="trash-outline" label={`حذف ${item.title}`} onPress={() => remove(path, item.title)} />
     </Row>
   );
 
   return (
     <Screen title={course.title} back>
       {action.error && <T tone="danger">{action.error}</T>}
+      <View style={{ backgroundColor: accentFor(course.id), borderRadius: 20, padding: 20, flexDirection: "row", alignItems: "center", gap: 14 }}>
+        <Icon name="book" size={32} color="#FFFFFF" />
+        <T style={{ color: "#FFFFFF", flex: 1 }}>{course.description || `${faNumber(course.chapters.length, 0)} فصل`}</T>
+      </View>
       {course.owner ? (
         <Card>
           <Row>
             <Badge text={course.status === "published" ? "منتشرشده" : "پیش‌نویس"} tone={course.status === "published" ? "success" : "muted"} />
             <T>کد دعوت:</T>
             <T variant="heading" testID="invite-code" selectable style={{ writingDirection: "ltr" }}>{course.invite_code}</T>
+            <Button small kind="ghost" title="" icon="refresh" testID="new-code" label="ساخت کد دعوت تازه" onPress={async () => {
+              if (await confirmAction("کد فعلی باطل و کد تازه ساخته شود؟ اعضای کنونی باقی می‌مانند.")) await change(`/courses/${id}/invite-code`, "POST");
+            }} />
           </Row>
           <Row>
             <Button small testID="publish-course" title={course.status === "published" ? "برگرداندن به پیش‌نویس" : "انتشار درس"} onPress={() => toggle(`/courses/${id}`, course.status)} />
@@ -111,6 +149,7 @@ export default function CoursePage() {
       {course.owner && (
         <>
           <Card><AddForm label="فصل تازه" testID="new-chapter" onAdd={(title) => change(`/courses/${id}/chapters`, "POST", { title })} /></Card>
+          {course.status === "published" && <Announce courseId={id} />}
           <Students courseId={id} />
         </>
       )}

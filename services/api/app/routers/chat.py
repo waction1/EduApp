@@ -149,4 +149,5 @@ def mark_read(user: User = Depends(current_user), db: Session = Depends(get_db))
     db.execute(update(Notification).where(Notification.user_id == user.id, Notification.read_at.is_(None))
                .values(read_at=now()))
     db.commit()
+    publish(user.id, {"type": "notification"})  # other screens and devices drop the unread badge
     return {"ok": True}

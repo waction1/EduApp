@@ -54,6 +54,12 @@ class QuizIn(Strict):
     shuffle: bool = False
     questions: Annotated[list[QuestionIn], Field(min_length=1, max_length=100)]
 
+    @model_validator(mode="after")
+    def window(self) -> "QuizIn":
+        if self.opens_at and self.closes_at and self.closes_at <= self.opens_at:
+            raise ValueError("پایان آزمون باید پس از آغاز آن باشد")
+        return self
+
 
 class AnswersIn(Strict):
     answers: dict[str, bool | int | float | Annotated[str, Field(max_length=10_000)] | None]

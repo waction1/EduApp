@@ -8,11 +8,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from sqlalchemy.exc import DataError
 
 from .config import settings
 from .db import SessionLocal, engine
 from .deps import UNSAFE, user_from_token
-from .routers import admin, assignments, auth, chat, courses, jobs, quizzes, uploads
+from .routers import admin, assignments, auth, chat, courses, insights, jobs, quizzes, uploads
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -33,7 +34,10 @@ async def guard(request: Request, call_next):
         if not origin_allowed(request.headers.get("origin")):
             return JSONResponse({"detail": "مبدأ درخواست مجاز نیست"}, 403)
         limit = 6_000_000 if request.url.path == "/api/uploads" else 200_000
-        if int(request.headers.get("content-length") or 0) > limit:
+        length = request.headers.get("content-length") or "0"
+        if not length.isascii() or not length.isdigit():
+            return JSONResponse({"detail": "درخواست نامعتبر است"}, 400)
+        if int(length) > limit:
             return JSONResponse({"detail": "حجم درخواست بیش از حد است"}, 413)
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -47,8 +51,14 @@ async def invalid(_: Request, error: RequestValidationError):
     return JSONResponse({"detail": f"ورودی نامعتبر است: {fields}"}, 422)
 
 
+@app.exception_handler(DataError)
+async def unstorable(_: Request, __: DataError):
+    """NUL bytes, NaN and friends pass type checks but PostgreSQL refuses them: a client error, not a crash."""
+    return JSONResponse({"detail": "ورودی نویسه یا مقدار غیرمجاز دارد"}, 422)
+
+
 api = APIRouter(prefix="/api")
-for module in (auth, admin, courses, jobs, uploads, assignments, quizzes, chat):
+for module in (auth, admin, courses, insights, jobs, uploads, assignments, quizzes, chat):
     api.include_router(module.router)
 
 

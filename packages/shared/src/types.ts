@@ -49,3 +49,17 @@ export interface SceneDoc {
     subtitles: { t: number; end: number; text: string }[];
   };
 }
+export interface TodoItem {
+  kind: "resume" | "revision" | "assignment" | "quiz" | "grade_assignment" | "grade_quiz";
+  title: string; course: string; link: string; due_at?: string | null; count?: number;
+}
+export interface Dashboard {
+  stats: { courses: number; students?: number; progress?: number; todo: number; unread: number };
+  todo: TodoItem[];
+}
+export interface GradeCell { status: "submitted" | "graded" | "revision"; score: number | null }
+export interface Gradebook {
+  course: string;
+  columns: { id: string; kind: "assignment" | "quiz"; title: string; max: number }[];
+  rows: { id: string; student: string; progress: number; cells: (GradeCell | null)[] }[];
+}

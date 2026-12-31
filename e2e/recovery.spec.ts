@@ -27,7 +27,8 @@ test("exam resumes after an offline reload; editing and account recovery work", 
   await request.post("/api/auth/register", { headers: { "X-Client": "mobile" }, data: { username, password: FIRST, display_name: "شاگرد آزمایشی" } });
   const teacher = await bearer(request, "teacher_demo", process.env.SEED_PASSWORD!);
   const student = await bearer(request, username, FIRST);
-  const [course] = await (await request.get("/api/courses", { headers: teacher })).json();
+  const courses: { id: string; title: string; invite_code: string }[] = await (await request.get("/api/courses", { headers: teacher })).json();
+  const course = courses.find((c) => c.title === "علوم و ریاضی نمونه")!;
   await request.post("/api/courses/join", { headers: student, data: { code: course.invite_code } });
   const detail = await (await request.get(`/api/courses/${course.id}`, { headers: teacher })).json();
   const topic = detail.chapters[0].topics[0];

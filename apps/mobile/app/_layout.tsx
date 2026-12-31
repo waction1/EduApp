@@ -3,8 +3,9 @@ import { useFonts } from "expo-font";
 import { Stack, usePathname, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { I18nManager, Platform, View } from "react-native";
+import { I18nManager, Platform, useWindowDimensions, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AppNav } from "../src/AppNav";
 import { SessionProvider, useSession } from "../src/session";
 import { ThemeProvider, useTheme } from "../src/theme";
 import { State, T } from "../src/ui";
@@ -24,6 +25,7 @@ function Shell() {
   const { colors, dark } = useTheme();
   const { user, ready } = useSession();
   const path = usePathname();
+  const wide = useWindowDimensions().width >= 860;
   const [offline, setOffline] = useState(false);
   useEffect(() => NetInfo.addEventListener((s) => setOffline(s.isConnected === false)), []);
   useEffect(() => {
@@ -39,7 +41,13 @@ function Shell() {
           <T variant="small" style={{ color: colors.bg, textAlign: "center" }}>اتصال اینترنت قطع است</T>
         </View>
       )}
-      {ready ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} /> : <State loading />}
+      {/* the tree stays the same across sizes, so rotating the screen never resets the current page */}
+      <View style={{ flex: 1, flexDirection: wide ? "row" : "column-reverse" }}>
+        {user && path !== "/login" ? <AppNav wide={wide} /> : <View />}
+        <View style={{ flex: 1 }}>
+          {ready ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} /> : <State loading />}
+        </View>
+      </View>
     </View>
   );
 }
