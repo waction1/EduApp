@@ -39,8 +39,9 @@ test("assignment, quiz with offline recovery, and private chat", async ({ browse
   await tid(t, "quiz-title").fill(`آزمونک ${stamp}`);
   await tid(t, "add-choice").click();
   await tid(t, "q-text-0").fill("بیشترین برد در کدام زاویه است؟");
-  await tid(t, "q-options-0").fill("۳۰\n۴۵");
-  await tid(t, "q-answer-0").fill("2");
+  await tid(t, "q-option-0-0").fill("۳۰");
+  await tid(t, "q-option-0-1").fill("۴۵");
+  await tid(t, "q-correct-0-1").click();
   await tid(t, "add-numeric").click();
   await tid(t, "q-text-1").fill("g چند است؟");
   await tid(t, "q-answer-1").fill("9.8");

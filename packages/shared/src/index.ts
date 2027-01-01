@@ -8,3 +8,4 @@ export * from "./timeline";
 export * from "./api";
 export * as physics from "./physics";
 export * from "./csv";
+export * from "./richmath";

@@ -25,8 +25,8 @@ class Strict(BaseModel):
 class QuestionIn(Strict):
     id: Annotated[str, Field(max_length=32)] | None = None
     type: Literal["choice", "boolean", "numeric", "essay"]
-    text: Annotated[str, Field(min_length=1, max_length=2000)]
-    options: Annotated[list[Annotated[str, Field(min_length=1, max_length=300)]], Field(max_length=8)] = []
+    text: Annotated[str, Field(min_length=1, max_length=4000)]
+    options: Annotated[list[Annotated[str, Field(min_length=1, max_length=600)]], Field(max_length=8)] = []
     answer: bool | int | float | None = None
     tolerance: Annotated[float, Field(ge=0, le=1e9, allow_inf_nan=False)] = 0
     points: Annotated[float, Field(gt=0, le=100)] = 1

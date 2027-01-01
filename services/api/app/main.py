@@ -13,7 +13,7 @@ from sqlalchemy.exc import DataError
 from .config import settings
 from .db import SessionLocal, engine
 from .deps import UNSAFE, user_from_token
-from .routers import admin, assignments, auth, chat, courses, insights, jobs, quizzes, uploads
+from .routers import admin, assignments, auth, bank, chat, courses, insights, jobs, quizzes, uploads
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -58,7 +58,7 @@ async def unstorable(_: Request, __: DataError):
 
 
 api = APIRouter(prefix="/api")
-for module in (auth, admin, courses, insights, jobs, uploads, assignments, quizzes, chat):
+for module in (auth, admin, courses, insights, jobs, uploads, assignments, quizzes, chat, bank):
     api.include_router(module.router)
 
 

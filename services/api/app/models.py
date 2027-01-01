@@ -208,3 +208,14 @@ class Notification(IdMixin, Base):
     text: Mapped[str] = mapped_column(String(300))
     link: Mapped[str] = mapped_column(String(120), default="")
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class BankQuestion(IdMixin, Base):
+    """A teacher's reusable question, private to its author."""
+    __tablename__ = "bank_questions"
+    teacher_id: Mapped[str] = fk("users.id")
+    tag: Mapped[str] = mapped_column(String(60), default="")
+    difficulty: Mapped[str] = mapped_column(String(6), default="medium")  # easy|medium|hard
+    type: Mapped[str] = mapped_column(String(8))
+    text: Mapped[str] = mapped_column(Text)
+    data: Mapped[dict[str, Any]] = mapped_column(JSON)

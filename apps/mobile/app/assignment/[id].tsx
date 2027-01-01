@@ -8,6 +8,8 @@ import { Attachments, FilePicker, type FileInfo } from "../../src/files";
 import { AssignmentForm } from "../../src/forms";
 import { useAction, useData } from "../../src/hooks";
 import { Lesson } from "../../src/Lesson";
+import { MathText } from "../../src/math/MathText";
+import { RichInput } from "../../src/math/RichInput";
 import { SceneLab, type LabSnapshot } from "../../src/SceneLab";
 import { Badge, Button, Card, confirmAction, Field, Row, Screen, State, T } from "../../src/ui";
 
@@ -31,7 +33,7 @@ function Version({ item, detail, topic, reload }: { item: Submission; detail: De
         <T variant="small" tone="muted">{`نسخه ${faNumber(item.version, 0)} — ${faDate(item.created_at, true)}`}</T>
         <Badge text={STATUS[item.status]} tone={item.status === "graded" ? "success" : item.status === "revision" ? "danger" : "primary"} />
       </Row>
-      {!!item.text && <T selectable>{item.text}</T>}
+      {!!item.text && <MathText>{item.text}</MathText>}
       <Attachments files={item.files} />
       {item.lab_state && topic?.scene && (
         <>
@@ -40,12 +42,12 @@ function Version({ item, detail, topic, reload }: { item: Submission; detail: De
         </>
       )}
       {item.score !== null && <T testID="score" tone="success">{`نمره: ${faNumber(item.score)} از ${faNumber(detail.max_score)}`}</T>}
-      {!detail.owner && !!item.feedback && <T testID="feedback">{`بازخورد: ${item.feedback}`}</T>}
+      {!detail.owner && !!item.feedback && <MathText testID="feedback" prefix="بازخورد: ">{item.feedback}</MathText>}
       {detail.owner && (
         <View style={{ gap: 8 }}>
           {action.error && <T tone="danger">{action.error}</T>}
           <Field testID="grade-score" label={`نمره (از ${faNumber(detail.max_score)})`} ltr keyboardType="numeric" value={score} onChangeText={setScore} />
-          <Field testID="grade-feedback" label="بازخورد" multiline value={feedback} onChangeText={setFeedback} />
+          <RichInput testID="grade-feedback" label="بازخورد" value={feedback} onChangeText={setFeedback} maxLength={4000} />
           <Row>
             <Button small testID="grade-save" title="ثبت نمره" disabled={!score.trim()} onPress={() => grade({ score: Number(latinDigits(score)), feedback })} />
             <Button small kind="ghost" testID="grade-revision" title="درخواست اصلاح" onPress={() => grade({ request_revision: true, feedback })} />
@@ -65,7 +67,7 @@ function SubmitForm({ detail, topic, reload }: { detail: Detail; topic: Topic | 
   return (
     <Card>
       <T variant="heading">ارسال پاسخ</T>
-      <Field testID="answer" label="پاسخ متنی" multiline value={text} onChangeText={setText} style={{ minHeight: 100 }} />
+      <RichInput testID="answer" label="پاسخ متنی" value={text} onChangeText={setText} maxLength={10000} />
       <FilePicker files={files} onChange={setFiles} />
       {topic?.scene && <Button small kind="ghost" title={useLab ? "حذف کار آزمایشگاه از پاسخ" : "پاسخ با کار در آزمایشگاه"} onPress={() => setUseLab(!useLab)} />}
       {useLab && topic?.scene && <SceneLab scene={topic.scene} onState={setLab} />}

@@ -1,0 +1,39 @@
+# فایل‌های تغییرکرده نسبت به مخزن GitHub
+
+- تغییر: README.md
+- تغییر: apps/mobile/app/assignment/[id].tsx
+- تغییر: apps/mobile/app/chat/[id].tsx
+- تغییر: apps/mobile/app/quiz/[id].tsx
+- تغییر: apps/mobile/app/studio/[id].tsx
+- تازه: apps/mobile/assets/images/icon.png
+- تازه: apps/mobile/public/vendor (MathLive، تولید خودکار)
+- تغییر: apps/mobile/package.json
+- تغییر: apps/mobile/src/Ask.tsx
+- تغییر: apps/mobile/src/Lesson.tsx
+- تازه: apps/mobile/src/QuizBuilder.tsx
+- تغییر: apps/mobile/src/forms.tsx
+- تازه: apps/mobile/src/math (ویرایشگر و نمایش فرمول)
+- تازه: docs/changes.md
+- تغییر: docs/design.md
+- تغییر: docs/progress.md
+- تغییر: docs/report.md
+- تغییر: docs/security.md
+- تازه: e2e/formula.spec.ts
+- تغییر: e2e/journey.spec.ts
+- تغییر: e2e/learning.spec.ts
+- تغییر: eslint.config.mjs
+- تغییر: package-lock.json
+- تغییر: packages/shared/package.json
+- تغییر: packages/shared/src/index.ts
+- تازه: packages/shared/src/richmath.ts
+- تازه: packages/shared/test/richmath.test.ts
+- تازه: scripts/build-math-assets.mjs
+- تازه: scripts/install-gvisor.sh
+- تازه: services/api/alembic/versions/0003_question_bank.py
+- تغییر: services/api/app/main.py
+- تغییر: services/api/app/models.py
+- تازه: services/api/app/routers/bank.py
+- تغییر: services/api/app/routers/quizzes.py
+- تازه: services/api/tests/test_bank.py
+- تازه: services/api/tests/test_runner_command.py
+- تغییر: services/runner/runner.py

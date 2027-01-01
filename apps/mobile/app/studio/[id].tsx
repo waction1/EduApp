@@ -5,9 +5,9 @@ import { View } from "react-native";
 import { Activities } from "../../src/Activities";
 import { api } from "../../src/api";
 import { CodeEditor } from "../../src/CodeEditor";
+import { RichInput } from "../../src/math/RichInput";
 import { AssignmentForm, QuizForm } from "../../src/forms";
 import { useAction, useData } from "../../src/hooks";
-import { Lesson } from "../../src/Lesson";
 import { SceneLab } from "../../src/SceneLab";
 import { useTheme } from "../../src/theme";
 import { Badge, Button, Card, Field, Row, Screen, State, T, MONO } from "../../src/ui";
@@ -93,15 +93,13 @@ function Studio({ topic, reloadTopic }: { topic: Topic; reloadTopic: () => Promi
       {tab === "text" && (
         <Card>
           <Field label="عنوان سرفصل" value={title} onChangeText={setTitle} />
-          <Field testID="body" label="متن درس (فرمول را بین دو علامت $ بنویسید)" multiline value={body}
-            onChangeText={(v) => { setBody(v); setSaved(false); }} style={{ minHeight: 180, textAlignVertical: "top" }} />
+          <RichInput testID="body" label="متن درس (برای فرمول دکمه‌ی «افزودن فرمول» را بزنید)" value={body} onChangeText={setBody} maxLength={30000} />
           <Button testID="save-body" title="ذخیره" onPress={() => action.run(async () => {
             await api.request(`/topics/${topic.id}`, "PATCH", { body, title });
             setSaved(true);
             await reloadTopic();
           })} />
           {saved && <T tone="success" accessibilityLiveRegion="polite">ذخیره شد</T>}
-          {!!body && <><T variant="small" tone="muted">پیش‌نمایش</T><Lesson body={body} /></>}
         </Card>
       )}
       {tab === "tasks" && (

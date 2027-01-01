@@ -19,6 +19,9 @@ MEMORY = os.environ.get("SANDBOX_MEMORY", "1g")
 TMP_SIZE = os.environ.get("SANDBOX_TMP", "512m")
 CPUS = os.environ.get("SANDBOX_CPUS", "1")
 PIDS = os.environ.get("SANDBOX_PIDS", "128")
+# gVisor's own host threads count against --pids-limit, so under runsc the host cap is only a
+# backstop and the guest is limited with RLIMIT_NPROC (enforced inside the gVisor kernel).
+HOST_PIDS = os.environ.get("SANDBOX_HOST_PIDS", "1024")
 TIMEOUTS = {
     ("manim", "preview"): int(os.environ.get("SANDBOX_TIMEOUT_PREVIEW", "90")),
     ("manim", "final"): int(os.environ.get("SANDBOX_TIMEOUT_FINAL", "300")),
@@ -41,14 +44,18 @@ def docker_command(name: str) -> list[str]:
         "--security-opt", f"seccomp={SECCOMP}",
         "--memory", MEMORY, "--memory-swap", MEMORY,
         "--cpus", CPUS,
-        "--pids-limit", PIDS,
         "--ulimit", "nofile=256:256",
         "--ulimit", "fsize=209715200",
         "--ulimit", "core=0",
         "--log-driver", "none",
     ]
-    if RUNTIME:
-        command += ["--runtime", RUNTIME]
+    if RUNTIME.startswith("runsc"):
+        command += ["--runtime", RUNTIME, "--pids-limit", HOST_PIDS, "--ulimit", f"nproc={PIDS}:{PIDS}"]
+    else:
+        # RLIMIT_NPROC is per host UID under runc, so only the cgroup limit is used there.
+        command += ["--pids-limit", PIDS]
+        if RUNTIME:
+            command += ["--runtime", RUNTIME]
     return command + [IMAGE]
 
 

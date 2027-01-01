@@ -91,7 +91,7 @@ test("teacher creates content, student learns it", async ({ browser }) => {
   await tid(s, "new-course").fill(code);
   await tid(s, "new-course-submit").click();
   await tid(s, "topic-پرتابه").click();
-  await expect(tid(s, "lesson")).toContainText("R = v²");
+  await expect(tid(s, "lesson").locator(".katex").first()).toBeVisible();
   const video = s.locator("video").last();
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.duration || 0)).toBeGreaterThan(1);
   await expect(tid(s, "lab")).toBeVisible();
