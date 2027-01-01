@@ -11,7 +11,9 @@ from ..cleanup import assignment_files, purge_orphans
 from ..db import get_db
 from ..deps import current_user, rate_limit, require
 from ..models import Assignment, Chapter, Enrollment, Submission, Topic, User, now
+from ..schemas import Font
 from ..notify import commit_and_push, notify
+from .items import append_item
 from .uploads import describe, own_uploads
 
 router = APIRouter(tags=["assignments"])
@@ -25,6 +27,7 @@ class AssignmentIn(BaseModel):
     due_at: AwareDatetime | None = None
     max_score: Annotated[float, Field(gt=0, le=1000)] = 20
     file_ids: Files = []
+    font: Font = "vazirmatn"
 
 
 class SubmissionIn(BaseModel):
@@ -43,7 +46,7 @@ class GradeIn(BaseModel):
 
 def public_assignment(db: Session, a: Assignment) -> dict:
     return {"id": a.id, "topic_id": a.topic_id, "title": a.title, "body": a.body, "due_at": a.due_at,
-            "max_score": a.max_score, "files": describe(db, a.file_ids)}
+            "max_score": a.max_score, "font": a.font, "files": describe(db, a.file_ids)}
 
 
 def public_submission(db: Session, s: Submission) -> dict:
@@ -73,6 +76,7 @@ def create(topic_id: str, data: AssignmentIn, user: User = Depends(require("teac
     row = Assignment(topic_id=topic.id, **data.model_dump())
     db.add(row)
     db.flush()
+    append_item(db, topic.id, kind="assignment", title=row.title, assignment_id=row.id)
     chapter = db.get(Chapter, topic.chapter_id)
     if chapter and topic.status == "published" and chapter.status == "published":
         for student_id in db.scalars(select(Enrollment.student_id).where(Enrollment.course_id == chapter.course_id)):

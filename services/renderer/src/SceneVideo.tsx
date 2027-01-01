@@ -21,7 +21,7 @@ function useFonts() {
   useEffect(() => {
     Promise.all(
       (["Regular", "Bold"] as const).map((weight) =>
-        new FontFace("Vazirmatn", `url(${staticFile(`Vazirmatn-${weight}.ttf`)})`, { weight: weight === "Bold" ? "700" : "400" })
+        new FontFace("Vazirmatn", `url(${staticFile(`Vazirmatn-FD-${weight}.ttf`)})`, { weight: weight === "Bold" ? "700" : "400" })
           .load()
           .then((face) => document.fonts.add(face)),
       ),

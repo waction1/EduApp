@@ -7,6 +7,7 @@ import { useSession } from "./session";
 
 export type Answer = boolean | number | string | null;
 export interface Attempt {
+  font: string;
   id: string; number: number; status: "in_progress" | "submitted" | "graded"; answers: Record<string, Answer>;
   questions: { id: string; type: "choice" | "boolean" | "numeric" | "essay"; text: string; points: number;
     options: { value: number; text: string }[]; answer?: Answer; awarded?: number | null }[];

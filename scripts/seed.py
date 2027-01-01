@@ -53,24 +53,49 @@ def main() -> None:
     course = ok(teacher.post("/courses", json={"title": "علوم و ریاضی نمونه", "description": "ویدیوی ریاضی، آزمایش فیزیک و آزمایش شیمی"}))
     chapter = ok(teacher.post(f"/courses/{course['id']}/chapters", json={"title": "شروع"}))
 
-    def topic(title: str, body: str) -> str:
+    def section(title: str) -> str:
         topic_id = ok(teacher.post(f"/chapters/{chapter['id']}/topics", json={"title": title}))["id"]
-        ok(teacher.patch(f"/topics/{topic_id}", json={"body": body, "status": "published"}))
+        ok(teacher.patch(f"/topics/{topic_id}", json={"status": "published"}))
         return topic_id
 
-    def run(topic_id: str, **body) -> dict:
+    def item(topic_id: str, kind: str, title: str, body: str = "") -> str:
+        data = {"kind": kind, "title": title, "body": body}
+        return ok(teacher.post(f"/topics/{topic_id}/items", json=data))["id"]
+
+    def run(topic_id: str, item_id: str, **body) -> dict:
         job = wait(teacher, ok(teacher.post(f"/topics/{topic_id}/jobs", json=body)))
-        ok(teacher.post(f"/jobs/{job['id']}/publish"))
+        ok(teacher.post(f"/jobs/{job['id']}/publish", params={"item_id": item_id}))
         print("published", body["kind"])
         return job
 
-    math = topic("تابع درجه دوم", "تابع $y = x^2$ نموداری به شکل سهمی دارد.\nشیب خط مماس برابر $2x$ است.")
-    run(math, kind="manim", code=MANIM[0]["code"], quality="final")
-    physics = topic("حرکت پرتابی", "برد پرتابه برابر است با $R = v^2 sin(2\\theta) / g$")
-    compiled = run(physics, kind="scene_compile", code=SCENE3D[0]["code"])
-    run(physics, kind="scene_video", source_job_id=compiled["id"])
-    chemistry = topic("ساخت مولکول آب", "فرمول آب $H_2O$ است. اکسیژن دو پیوند و هر هیدروژن یک پیوند می‌سازد.")
-    run(chemistry, kind="scene_compile", code=next(t for t in SCENE3D if t["id"] == "builder")["code"])
+    def homework(topic_id: str, title: str, body: str, font: str) -> None:
+        ok(teacher.post(f"/topics/{topic_id}/assignments", json={"title": title, "body": body, "font": font}))
+
+    def quiz(topic_id: str, title: str, text: str, answer: float, font: str) -> None:
+        ok(teacher.post(f"/topics/{topic_id}/quizzes", json={
+            "title": title, "status": "published", "font": font,
+            "questions": [{"type": "numeric", "text": text, "answer": answer, "points": 2}]}))
+
+    # Each section is an ordered sequence: lesson -> video/lab -> homework, and the quiz comes last.
+    math = section("تابع درجه دوم")
+    lesson = item(math, "lesson", "سهمی چیست؟", "تابع $y = x^{2}$ نموداری به شکل سهمی دارد.\nشیب خط مماس برابر $2x$ است.")
+    run(math, lesson, kind="manim", code=MANIM[0]["code"], quality="final")
+    homework(math, "تمرین سهمی", "ریشه‌های $x^{2}-5x+6=0$ را پیدا کنید.", "sahel")
+    quiz(math, "آزمون سهمی", "شیب خط مماس بر $y=x^{2}$ در $x=3$ چند است؟", 6, "vazirmatn")
+
+    physics = section("حرکت پرتابی")
+    item(physics, "lesson", "برد پرتابه", "برد پرتابه برابر است با $$R=\\frac{v_{0}^{2}\\sin 2\\theta}{g}$$")
+    lab = item(physics, "lab", "آزمایش فیزیک: پرتاب")
+    compiled = run(physics, lab, kind="scene_compile", code=SCENE3D[0]["code"])
+    run(physics, lab, kind="scene_video", source_job_id=compiled["id"])
+    homework(physics, "گزارش آزمایش پرتاب", "در کدام زاویه برد بیشینه است؟ با رابطه‌ی $\\sin 2\\theta$ توضیح دهید.", "shabnam")
+    quiz(physics, "آزمون پرتابه", "زاویه‌ی بیشترین برد چند درجه است؟", 45, "samim")
+
+    chemistry = section("ساخت مولکول آب")
+    item(chemistry, "lesson", "پیوندها", "فرمول آب $\\ce{H2O}$ است. واکنش تشکیل آن:\n$$\\ce{2H2 + O2 -> 2H2O}$$")
+    lab = item(chemistry, "lab", "آزمایش شیمی: مولکول بساز")
+    run(chemistry, lab, kind="scene_compile", code=next(t for t in SCENE3D if t["id"] == "builder")["code"])
+    homework(chemistry, "موازنه‌ی واکنش", "واکنش $\\ce{CH4 + O2 -> CO2 + H2O}$ را موازنه کنید.", "naskh")
     ok(teacher.patch(f"/chapters/{chapter['id']}", json={"status": "published"}))
     ok(teacher.patch(f"/courses/{course['id']}", json={"status": "published"}))
     student = client("student_demo", PASSWORD)

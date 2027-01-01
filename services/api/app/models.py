@@ -85,9 +85,21 @@ class Topic(IdMixin, Base):
     title: Mapped[str] = mapped_column(String(120))
     position: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(10), default="draft")
+
+
+class SectionItem(IdMixin, Base):
+    """One step of a section's ordered sequence."""
+    __tablename__ = "section_items"
+    topic_id: Mapped[str] = fk("topics.id")
+    kind: Mapped[str] = mapped_column(String(10))  # lesson | assignment | lab
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    title: Mapped[str] = mapped_column(String(120))
     body: Mapped[str] = mapped_column(Text, default="")
+    font: Mapped[str] = mapped_column(String(20), default="vazirmatn")
+    assignment_id: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("assignments.id", ondelete="CASCADE"), unique=True)
     video_job_id: Mapped[str | None] = mapped_column(String(32))
-    scene: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    scene: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
     scene_video_job_id: Mapped[str | None] = mapped_column(String(32))
 
 
@@ -137,6 +149,7 @@ class Assignment(IdMixin, Base):
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     max_score: Mapped[float] = mapped_column(Float, default=20)
     file_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
+    font: Mapped[str] = mapped_column(String(20), default="vazirmatn")
 
 
 class Submission(IdMixin, Base):
@@ -164,6 +177,7 @@ class Quiz(IdMixin, Base):
     closes_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     max_attempts: Mapped[int] = mapped_column(Integer, default=1)
     shuffle: Mapped[bool] = mapped_column(Boolean, default=False)
+    font: Mapped[str] = mapped_column(String(20), default="vazirmatn")
     questions: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
 
 

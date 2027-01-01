@@ -12,6 +12,7 @@ from ..db import get_db
 from ..deps import current_user, require
 from ..grading import auto_score, total
 from ..models import Attempt, Chapter, Quiz, User, new_id, now
+from ..schemas import Font
 from ..notify import commit_and_push, notify
 
 router = APIRouter(tags=["quizzes"])
@@ -45,6 +46,7 @@ class QuestionIn(Strict):
 
 
 class QuizIn(Strict):
+    font: Font = "vazirmatn"
     title: Annotated[str, Field(min_length=1, max_length=120)]
     status: Literal["draft", "published"] = "draft"
     duration_minutes: Annotated[int, Field(ge=1, le=300)] = 15
@@ -89,7 +91,7 @@ def quiz_access(db: Session, user: User, quiz_id: str) -> tuple[Quiz, bool]:
 
 
 def summary(q: Quiz) -> dict:
-    return {"id": q.id, "title": q.title, "status": q.status, "duration_minutes": q.duration_minutes,
+    return {"id": q.id, "title": q.title, "status": q.status, "font": q.font, "duration_minutes": q.duration_minutes,
             "opens_at": q.opens_at, "closes_at": q.closes_at, "max_attempts": q.max_attempts, "shuffle": q.shuffle,
             "question_count": len(q.questions), "points": sum(x["points"] for x in q.questions),
             "topic_id": q.topic_id, "chapter_id": q.chapter_id}
@@ -170,7 +172,7 @@ def public_attempt(quiz: Quiz, attempt: Attempt, teacher: bool = False) -> dict:
             view["awarded"] = attempt.manual.get(q["id"]) if q["type"] == "essay" \
                 else auto_score(q, attempt.answers.get(q["id"]))
         questions.append(view)
-    return {"id": attempt.id, "quiz_id": quiz.id, "title": quiz.title, "number": attempt.number,
+    return {"id": attempt.id, "quiz_id": quiz.id, "title": quiz.title, "font": quiz.font, "number": attempt.number,
             "status": attempt.status, "answers": attempt.answers, "questions": questions,
             "score": attempt.score if finished else None, "max_score": sum(q["points"] for q in quiz.questions),
             "feedback": attempt.feedback, "submitted_at": attempt.submitted_at,

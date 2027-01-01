@@ -30,7 +30,8 @@ danesh/
 | audit_logs | actor_id, action, target, ip, meta |
 | courses | teacher_id, title, description, invite_code, status |
 | chapters | course_id, title, position, status |
-| topics | chapter_id, title, position, status, body, video_job_id, scene (JSON), scene_video_job_id |
+| topics (بخش) | chapter_id, title, position, status |
+| section_items | topic_id, kind (lesson \| assignment \| lab), position, title, body, font, assignment_id, video_job_id, scene, scene_video_job_id |
 | enrollments | course_id, student_id |
 | progress | topic_id, student_id |
 | jobs | owner_id, topic_id, kind (manim \| scene_compile \| scene_video), quality, code, scene_input, status, error, output_key, result |
@@ -55,6 +56,7 @@ danesh/
 | GET /courses/{id}/students | معلم مالک | پیشرفت |
 | POST /courses/{id}/chapters ، PATCH/DELETE /chapters/{id} | معلم مالک | |
 | POST /chapters/{id}/topics ، GET/PATCH/DELETE /topics/{id} | معلم مالک (خواندن: عضو) | |
+| POST /topics/{id}/items ، PUT /topics/{id}/items/order ، PATCH/DELETE /items/{id} | معلم مالک | توالی بخش |
 | PUT /courses/{id}/order | معلم مالک | ترتیب فصل‌ها و سرفصل‌ها |
 | POST /topics/{id}/complete | دانش‌آموز عضو | |
 | GET /templates | معلم | قالب‌های کد |

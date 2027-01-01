@@ -88,137 +88,6 @@ export function insertFormula(source: string, at: number, latex: string, display
   return { text: head + before + formula + after + tail, caret: head.length + before.length + formula.length };
 }
 
-export interface PaletteKey {
-  /** Shown on the key (rendered as math). */
-  show: string;
-  /** Inserted in the visual editor; `#?` marks an empty box, `#@` the current selection. */
-  insert: string;
-  /** Spoken name for screen readers. */
-  name: string;
-}
-export interface PaletteTab {
-  id: string;
-  title: string;
-  keys: PaletteKey[];
-}
-
-const key = (show: string, insert: string, name: string): PaletteKey => ({ show, insert, name });
-const symbol = (latex: string, name: string) => key(latex, latex, name);
-
-export const PALETTE: PaletteTab[] = [
-  {
-    id: "numbers",
-    title: "عدد و متغیر",
-    keys: [
-      ..."1234567890".split("").map((d) => key(d, d, `رقم ${d}`)),
-      ...["x", "y", "z", "a", "b", "n"].map((v) => key(v, v, `متغیر ${v}`)),
-      key("+", "+", "جمع"),
-      key("-", "-", "منها"),
-      key("=", "=", "مساوی"),
-      key("<", "<", "کوچک‌تر"),
-      key(">", ">", "بزرگ‌تر"),
-      key(".", ".", "ممیز"),
-    ],
-  },
-  {
-    id: "basic",
-    title: "پایه",
-    keys: [
-      key("\\frac{a}{b}", "\\frac{#@}{#?}", "کسر"),
-      key("\\sqrt{x}", "\\sqrt{#@}", "رادیکال"),
-      key("\\sqrt[n]{x}", "\\sqrt[#?]{#@}", "ریشه‌ی n اُم"),
-      key("x^{n}", "#@^{#?}", "توان"),
-      key("x_{n}", "#@_{#?}", "اندیس"),
-      key("(x)", "\\left(#@\\right)", "پرانتز"),
-      key("|x|", "\\left|#@\\right|", "قدر مطلق"),
-      symbol("\\times", "ضرب"),
-      symbol("\\div", "تقسیم"),
-      symbol("\\pm", "مثبت منفی"),
-      symbol("\\ne", "نامساوی"),
-      symbol("\\le", "کوچک‌تر یا مساوی"),
-      symbol("\\ge", "بزرگ‌تر یا مساوی"),
-      symbol("\\approx", "تقریباً برابر"),
-      symbol("\\infty", "بی‌نهایت"),
-    ],
-  },
-  {
-    id: "algebra",
-    title: "جبر و مجموعه",
-    keys: [
-      key("\\begin{cases}a\\\\b\\end{cases}", "\\begin{cases}#?\\\\#?\\end{cases}", "دستگاه معادلات"),
-      key("\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}", "\\begin{pmatrix}#?&#?\\\\#?&#?\\end{pmatrix}", "ماتریس دو در دو"),
-      key("\\log_{a}x", "\\log_{#?}#?", "لگاریتم"),
-      symbol("\\in", "عضو است"),
-      symbol("\\notin", "عضو نیست"),
-      symbol("\\subset", "زیرمجموعه"),
-      symbol("\\cup", "اجتماع"),
-      symbol("\\cap", "اشتراک"),
-      symbol("\\emptyset", "تهی"),
-      symbol("\\mathbb{R}", "اعداد حقیقی"),
-      symbol("\\mathbb{Z}", "اعداد صحیح"),
-      symbol("\\mathbb{N}", "اعداد طبیعی"),
-      symbol("\\Rightarrow", "نتیجه می‌دهد"),
-      symbol("\\Leftrightarrow", "اگر و تنها اگر"),
-    ],
-  },
-  {
-    id: "calculus",
-    title: "حسابان",
-    keys: [
-      key("\\lim_{x\\to a}", "\\lim_{#?\\to #?}", "حد"),
-      key("\\int_a^b", "\\int_{#?}^{#?}#?\\,dx", "انتگرال معین"),
-      key("\\int", "\\int #?\\,dx", "انتگرال"),
-      key("\\sum_{i}^{n}", "\\sum_{#?}^{#?}", "سیگما"),
-      key("\\frac{d}{dx}", "\\frac{d}{dx}#@", "مشتق"),
-      key("f'(x)", "f'(#?)", "مشتق تابع"),
-      key("\\sin x", "\\sin #?", "سینوس"),
-      key("\\cos x", "\\cos #?", "کسینوس"),
-      key("\\tan x", "\\tan #?", "تانژانت"),
-      symbol("\\to", "میل می‌کند به"),
-    ],
-  },
-  {
-    id: "geometry",
-    title: "هندسه",
-    keys: [
-      key("\\widehat{ABC}", "\\widehat{#@}", "زاویه"),
-      key("\\overline{AB}", "\\overline{#@}", "پاره‌خط"),
-      key("\\vec{v}", "\\vec{#@}", "بردار"),
-      key("90^{\\circ}", "#@^{\\circ}", "درجه"),
-      symbol("\\triangle", "مثلث"),
-      symbol("\\parallel", "موازی"),
-      symbol("\\perp", "عمود"),
-      symbol("\\cong", "همنهشت"),
-      symbol("\\sim", "متشابه"),
-    ],
-  },
-  {
-    id: "greek",
-    title: "حروف یونانی",
-    keys: [
-      ["alpha", "آلفا"], ["beta", "بتا"], ["gamma", "گاما"], ["delta", "دلتا"], ["Delta", "دلتای بزرگ"], ["theta", "تتا"],
-      ["lambda", "لاندا"], ["mu", "مو"], ["pi", "پی"], ["rho", "رو"], ["sigma", "سیگمای کوچک"], ["varphi", "فی"],
-      ["omega", "امگا"], ["Omega", "امگای بزرگ"],
-    ].map(([latex, name]) => symbol(`\\${latex}`, name!)),
-  },
-  {
-    id: "science",
-    title: "فیزیک و شیمی",
-    keys: [
-      key("\\ce{H2O}", "\\ce{#?}", "فرمول شیمیایی"),
-      key("\\ce{->}", "\\ce{->}", "پیکان واکنش"),
-      key("\\ce{<=>}", "\\ce{<=>}", "واکنش تعادلی"),
-      key("\\mathrm{m/s}", "\\,\\mathrm{m/s}", "متر بر ثانیه"),
-      key("\\mathrm{m/s^2}", "\\,\\mathrm{m/s^2}", "متر بر مجذور ثانیه"),
-      key("\\mathrm{kg}", "\\,\\mathrm{kg}", "کیلوگرم"),
-      key("\\mathrm{N}", "\\,\\mathrm{N}", "نیوتون"),
-      key("\\mathrm{J}", "\\,\\mathrm{J}", "ژول"),
-      key("\\times 10^{n}", "\\times 10^{#?}", "نماد علمی"),
-      key("\\vec{F}=m\\vec{a}", "\\vec{F}=m\\vec{a}", "قانون دوم نیوتون"),
-    ],
-  },
-];
-
 export const TEMPLATES: { name: string; latex: string }[] = [
   { name: "ریشه‌های معادله‌ی درجه دو", latex: "x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}" },
   { name: "اتحاد مربع", latex: "(a+b)^2=a^2+2ab+b^2" },
@@ -247,10 +116,16 @@ export function richMathHtml(source: string, render: (latex: string, display: bo
 }
 
 /** Options shared by every KaTeX call: no raw HTML/URLs and bounded macro expansion. */
-export const KATEX_OPTIONS = { throwOnError: false, trust: false, strict: "ignore", maxSize: 20, maxExpand: 200, output: "htmlAndMathml" } as const;
+export const KATEX_OPTIONS = {
+  throwOnError: false, trust: false, strict: "ignore", maxSize: 20, maxExpand: 200, output: "htmlAndMathml",
+  // A box left empty in the formula editor is shown as a square. A getter, so no render can leak macros into another.
+  get macros(): Record<string, string> {
+    return { "\\placeholder": "{#1\\square}" };
+  },
+} as const;
 
 export const RICH_MATH_CSS =
-  ".math-inline{display:inline-block;direction:ltr;unicode-bidi:isolate;max-width:100%;overflow-x:auto;overflow-y:hidden;vertical-align:middle}" +
+  ".math-inline{display:inline-block;direction:ltr;unicode-bidi:isolate;max-width:100%;overflow-x:auto;overflow-y:hidden;vertical-align:middle;margin:0 3px}" +
   ".math-display{display:block;direction:ltr;text-align:center;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:4px 0}" +
   ".math-display .katex-display{margin:0}" +
   "math-field::part(menu-toggle),math-field::part(virtual-keyboard-toggle){display:none}math-field:focus-within{outline:none}";

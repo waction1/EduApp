@@ -6,12 +6,20 @@ export interface User { id: string; username: string; display_name: string; role
 export interface CourseSummary {
   id: string; title: string; description: string; status: Status; owner: boolean; invite_code?: string; progress?: number;
 }
-export interface TopicRef { id: string; title: string; status: Status; done: boolean; has_video: boolean; has_scene: boolean }
+export interface TopicRef { id: string; title: string; status: Status; done: boolean; has_video: boolean; has_scene: boolean; item_count: number }
 export interface Chapter { id: string; title: string; status: Status; topics: TopicRef[] }
 export interface Course extends CourseSummary { chapters: Chapter[] }
 export interface Topic {
-  id: string; course_id: string; course_title: string; title: string; status: Status; body: string; owner: boolean;
-  done: boolean; video_job_id: string | null; scene: SceneDoc | null; scene_video_job_id: string | null;
+  id: string; course_id: string; course_title: string; title: string; status: Status; owner: boolean;
+  done: boolean;
+  /** The ordered content of the section; quizzes are listed separately and always come last. */
+  items: SectionItem[];
+}
+export type ItemKind = "lesson" | "assignment" | "lab";
+export interface SectionItem {
+  id: string; kind: ItemKind; title: string; body: string; font: string;
+  video_job_id: string | null; scene: SceneDoc | null; scene_video_job_id: string | null;
+  assignment: { id: string; title: string; body: string; due_at: string | null; max_score: number } | null;
 }
 export type JobKind = "manim" | "scene_compile" | "scene_video";
 export type JobStatus = "queued" | "rendering" | "succeeded" | "failed";

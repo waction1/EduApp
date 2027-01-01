@@ -9,3 +9,4 @@ export * from "./api";
 export * as physics from "./physics";
 export * from "./csv";
 export * from "./richmath";
+export * from "./fonts";

@@ -18,12 +18,38 @@ docker compose run --rm -e API_URL=http://api:8000 -e SEED_PASSWORD -e ADMIN_USE
 - **معلم:** استودیوی Manim و scene3d، تکلیف و آزمون، صف تصحیح، دفتر نمره با خروجی CSV، اطلاعیه، تعویض کد دعوت، حذف عضو
 - **مدیر:** تأیید معلم، مدیریت کاربران، بازنشانی رمز، گزارش رخدادها
 
-## فرمول‌نویسی، آزمون‌ساز و بانک سؤال
-- کنار هر کادر متن دکمه‌ی «افزودن فرمول» ویرایشگر بصری را باز می‌کند؛ دکمه‌ی «فرمول ۱، ۲، …» همان فرمول را ویرایش می‌کند.
-- می‌توانید مستقیم هم بنویسید: `$x^2$` درون متن، `$$\frac{a}{b}$$` در خط جدا، `$\ce{H2O}$` برای شیمی.
+## ساختار درس
+معلم ← **درس** ← **فصل** ← **بخش** (آبشاری، با دکمه‌ی باز/بسته کردن فصل). ترتیب فصل‌ها و بخش‌ها با پیکان‌ها جابه‌جا می‌شود.
+داخل هر بخش یک **توالی مرتب** از «درسنامه»، «تکلیف» و «آزمایش» ساخته می‌شود (قابل جابه‌جایی) و **آزمون‌ها همیشه در انتهای بخش** هستند.
+کلیک معلم روی بخش، ویرایشگر محتوای آن را باز می‌کند و «پیش‌نمایش» نمای دانش‌آموز را نشان می‌دهد.
+
+## فرمول‌نویسی (WYSIWYG)
+- فرمول‌ها داخل همان کادر متن **رندرشده** دیده می‌شوند؛ نه کد LaTeX و نه کادر پیش‌نمایش جدا.
+- «∑ افزودن فرمول» ویرایشگر را در محل مکان‌نما باز می‌کند. با کلیک روی هر قسمت فرمول دوباره باز می‌شود.
+- «✓ پایان فرمول»، `Enter`، `Esc` یا کلیک بیرون فرمول، به نوشتن فارسی برمی‌گرداند. `Tab` به خانه‌ی خالی بعدی می‌رود.
+- زبانه‌ها: پایه، جبر، حسابان، هندسه، **فیزیک**، **یکاها**، یونانی، نماد شیمی. «واکنش شیمیایی» برای نوشتن ساده‌ی واکنش (`2H2 + O2 -> 2H2O`).
+- مقدار ذخیره‌شده همان متن با `$…$` است؛ محتوای قدیمی بدون تغییر کار می‌کند.
+- هسته‌ی مشترک وب و موبایل: `apps/mobile/src/math/core/`. پس از تغییر آن، یا ارتقای `katex`/`mathlive`:
+  `node scripts/build-math-assets.mjs`
 - در آزمون‌ساز «ذخیره در بانک» و «افزودن از بانک سؤال» را دارید.
-- پس از ارتقای `katex` یا `mathlive`: `node scripts/build-math-assets.mjs`
-- ارتقا از نسخه‌ی قبل: `docker compose up -d --build` (migration ‏0003 خودکار اجرا می‌شود).
+
+## فونت‌ها و اعداد فارسی
+- برای هر درسنامه، تکلیف و آزمون فونت انتخاب می‌شود: وزیرمتن، ساحل، صمیم، شبنم، نسخ (`apps/mobile/assets/fonts/`).
+- همه‌ی فونت‌ها نسخه‌ی «Farsi Digits» هستند؛ رقم‌ها در متن، ورودی‌ها و فرمول‌ها فارسی دیده می‌شوند و مقدار ذخیره‌شده (و کپی) تغییر نمی‌کند. نمادها و اختصارات ریاضی دست‌نخورده‌اند.
+- ویدیوهای Manim: `python/persian_manim.py` رقم‌های `MathTex`، محور نمودار، `DecimalNumber` و `Text` را فارسی می‌کند (XeLaTeX). کد معلم تغییری نمی‌خواهد.
+- کد برنامه در ویرایشگر کد (Python) عمداً با رقم لاتین می‌ماند.
+- ساخت دوباره‌ی فونت‌های مشتق‌شده: `pip install fonttools && python scripts/make_fonts.py`
+
+## ارتقا از نسخه‌ی قبل
+```bash
+./scripts/backup.sh                 # حتماً پیش از ارتقا
+docker compose up -d --build        # migration ‏0004 خودکار اجرا می‌شود
+```
+‏0004 متن، ویدیو، آزمایشگاه و تکلیف‌های هر سرفصل را به توالی «بخش» منتقل می‌کند. ایمیج‌های sandbox و renderer هم باید دوباره ساخته شوند.
+
+## داده‌ی نمونه
+`scripts/seed.py` یک درس با سه بخش می‌سازد: ویدیوی ریاضی (Manim)، آزمایش فیزیک (پرتابه + ویدیو) و آزمایش شیمی (ساخت مولکول آب)، همراه درسنامه، تکلیف و آزمون.
+نمونه‌ی رندرشده‌ی ویدیوی ریاضی: `samples/math_function_fa.mp4`.
 
 ## gVisor (توصیه‌شده برای تولید)
 ```bash
@@ -45,11 +71,12 @@ EXPO_PUBLIC_API_URL=http://<IP>:8080 npm run start --workspace @danesh/mobile
 
 ## تست
 ```bash
-npm run lint && npm run typecheck && npm test          # کلاینت و منطق مشترک
+npm ci && npm run lint && npm run typecheck && npm test   # کلاینت و منطق مشترک
+(cd apps/mobile && npx tsc --noEmit -p .)                 # typecheck اپ Expo
 # pytest: نیازمند PostgreSQL (danesh_test)، Redis، MinIO و ایمیج danesh-sandbox:1
 cd services/api && pip install -r requirements-dev.txt && pytest
 node services/renderer/test-render.mjs scene.json      # قطعیت و تطابق پیکسلی
-CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e     # Playwright؛ مرورگر باید کدک H.264 داشته باشد
+SEED_PASSWORD=… ADMIN_USERNAME=… ADMIN_PASSWORD=… CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e  # پس از seed     # Playwright؛ مرورگر باید کدک H.264 داشته باشد
 python scripts/load_test.py                            # RATE_LIMIT_FACTOR=50
 maestro test -e USER=... -e PASS=... e2e/maestro/student.yaml
 ```

@@ -86,7 +86,7 @@ def test_scene_compile_publish_and_video_source(world, queued, monkeypatch):
     monkeypatch.setattr(tasks, "call_runner", lambda *a: json.dumps(doc()).encode())
     tasks.run_job(job["id"])
     assert w.teacher.post(f"/api/jobs/{job['id']}/publish").status_code == 200
-    assert w.student.get(f"/api/topics/{w.topic['id']}").json()["scene"]["template"] == "projectile"
+    assert w.student.get(f"/api/topics/{w.topic['id']}").json()["items"][0]["scene"]["template"] == "projectile"
     video = w.teacher.post(url, json={"kind": "scene_video", "source_job_id": job["id"]}).json()
     monkeypatch.setattr(tasks, "call_renderer", lambda scene: MP4)
     tasks.run_job(video["id"])

@@ -5,6 +5,7 @@ import { api } from "./api";
 import { useAction, useData } from "./hooks";
 import { MathText } from "./math/MathText";
 import { RichInput } from "./math/RichInput";
+import { FontPicker } from "./FontPicker";
 import { useTheme } from "./theme";
 import { Badge, Button, Card, Field, Row, State, T } from "./ui";
 
@@ -15,6 +16,7 @@ interface Draft { key: number; open: boolean; type: Kind; text: string; options:
 interface BankItem { id: string; tag: string; difficulty: Difficulty; question: Question }
 
 export interface ExistingQuiz {
+  font?: string;
   id: string; title: string; duration_minutes: number; max_attempts: number; shuffle: boolean; opens_at: string | null; closes_at: string | null;
   questions: Question[];
 }
@@ -50,14 +52,14 @@ function problem(q: Draft): string | null {
 }
 
 /** Read-only view of a question, as it appears on the exam paper. */
-export function QuestionPreview({ q, index, showAnswer }: { q: Question; index: number; showAnswer?: boolean }) {
+export function QuestionPreview({ q, index, showAnswer, font }: { q: Question; index: number; showAnswer?: boolean; font?: string }) {
   const { colors } = useTheme();
   return (
     <View style={{ gap: 6 }}>
-      <MathText prefix={`${faNumber(index + 1, 0)}. `}>{q.text || "—"}</MathText>
+      <MathText font={font} prefix={`${faNumber(index + 1, 0)}. `}>{q.text || "—"}</MathText>
       {q.type === "choice" && q.options.map((option, i) => (
         <View key={i} style={{ borderRadius: 12, borderWidth: 1, borderColor: showAnswer && q.answer === i ? colors.success : colors.border, paddingHorizontal: 12, paddingVertical: 4 }}>
-          <MathText variant="small" prefix={`${LETTERS[i]}) `}>{option}</MathText>
+          <MathText font={font} variant="small" prefix={`${LETTERS[i]}) `}>{option}</MathText>
         </View>
       ))}
       {showAnswer && q.type === "boolean" && <T variant="small" tone="success">{`پاسخ صحیح: ${q.answer ? "درست" : "غلط"}`}</T>}
@@ -127,12 +129,12 @@ function SaveToBank({ draft }: { draft: Draft }) {
   );
 }
 
-function Editor({ q, i, patch }: { q: Draft; i: number; patch: (change: Partial<Draft>) => void }) {
+function Editor({ q, i, patch, font }: { q: Draft; i: number; font: string; patch: (change: Partial<Draft>) => void }) {
   const { colors } = useTheme();
   const option = (k: number, text: string) => patch({ options: q.options.map((o, j) => (j === k ? text : o)) });
   return (
     <View style={{ gap: 12 }}>
-      <RichInput testID={`q-text-${i}`} label="متن سؤال" value={q.text} onChangeText={(text) => patch({ text })} maxLength={4000} />
+      <RichInput font={font} testID={`q-text-${i}`} label="متن سؤال" value={q.text} onChangeText={(text) => patch({ text })} maxLength={4000} />
       {q.type === "choice" && (
         <>
           <T variant="small" tone="muted">گزینه‌ها — دایره‌ی کنار گزینه‌ی صحیح را بزنید</T>
@@ -143,7 +145,7 @@ function Editor({ q, i, patch }: { q: Draft; i: number; patch: (change: Partial<
                 style={{ width: 44, height: 44, marginTop: 24, borderRadius: 22, borderWidth: 2, alignItems: "center", justifyContent: "center", borderColor: q.correct === k ? colors.success : colors.border, backgroundColor: q.correct === k ? colors.successSoft : "transparent" }}>
                 <T tone={q.correct === k ? "success" : "muted"}>{q.correct === k ? "✓" : LETTERS[k]!}</T>
               </Pressable>
-              <RichInput compact testID={`q-option-${i}-${k}`} label={`گزینه‌ی ${LETTERS[k]}`} value={text} onChangeText={(v) => option(k, v)} maxLength={600} />
+              <RichInput font={font} compact testID={`q-option-${i}-${k}`} label={`گزینه‌ی ${LETTERS[k]}`} value={text} onChangeText={(v) => option(k, v)} maxLength={600} />
               {q.options.length > 2 && (
                 <Button small kind="danger" title="" icon="close" label={`حذف گزینه‌ی ${k + 1}`} onPress={() => patch({
                   options: q.options.filter((_, j) => j !== k), correct: q.correct === k ? 0 : q.correct > k ? q.correct - 1 : q.correct,
@@ -180,6 +182,7 @@ export function QuizForm({ path, existing, onDone }: { path: string; existing?: 
   const [closes, setCloses] = useState(existing?.closes_at ? toJalaliInput(existing.closes_at) : "");
   const [shuffle, setShuffle] = useState(existing?.shuffle ?? true);
   const [questions, setQuestions] = useState<Draft[]>(() => existing?.questions.map(toDraft) ?? []);
+  const [font, setFont] = useState(existing?.font ?? "vazirmatn");
   const [paper, setPaper] = useState(false);
   const [bank, setBank] = useState(false);
   const [invalid, setInvalid] = useState<string | null>(null);
@@ -215,7 +218,7 @@ export function QuizForm({ path, existing, onDone }: { path: string; existing?: 
     setInvalid(null);
     return action.run(async () => {
       await api.request(existing ? `/quizzes/${existing.id}` : path, existing ? "PUT" : "POST", {
-        title, status, opens_at, closes_at, shuffle, duration_minutes: number(minutes), max_attempts: number(attempts),
+        title, status, font, opens_at, closes_at, shuffle, duration_minutes: number(minutes), max_attempts: number(attempts),
         questions: questions.map(toQuestion),
       });
       if (!existing) { setTitle(""); setQuestions([]); }
@@ -227,6 +230,7 @@ export function QuizForm({ path, existing, onDone }: { path: string; existing?: 
     <Card testID="quiz-builder">
       <T variant="heading">{existing ? "ویرایش آزمون" : "آزمون تازه"}</T>
       <Field testID="quiz-title" label="عنوان آزمون" value={title} onChangeText={setTitle} />
+      <FontPicker value={font} onChange={setFont} />
       <Row>
         <Field label="مدت (دقیقه)" ltr keyboardType="numeric" value={minutes} onChangeText={setMinutes} />
         <Field label="دفعات مجاز" ltr keyboardType="numeric" value={attempts} onChangeText={setAttempts} />
@@ -245,7 +249,7 @@ export function QuizForm({ path, existing, onDone }: { path: string; existing?: 
 
       {paper ? (
         <View testID="paper" style={{ gap: 16 }}>
-          {questions.map((q, i) => <QuestionPreview key={q.key} q={toQuestion(q)} index={i} showAnswer />)}
+          {questions.map((q, i) => <QuestionPreview font={font} key={q.key} q={toQuestion(q)} index={i} showAnswer />)}
         </View>
       ) : questions.map((q, i) => (
         <Card key={q.key} testID="question-card">
@@ -263,7 +267,7 @@ export function QuizForm({ path, existing, onDone }: { path: string; existing?: 
               <Button small kind="ghost" testID={`q-toggle-${i}`} title={q.open ? "بستن" : "ویرایش"} onPress={() => patch(q.key, { open: !q.open })} />
             </Row>
           </Row>
-          {q.open ? <Editor q={q} i={i} patch={(change) => patch(q.key, change)} /> : <QuestionPreview q={toQuestion(q)} index={i} showAnswer />}
+          {q.open ? <Editor font={font} q={q} i={i} patch={(change) => patch(q.key, change)} /> : <QuestionPreview font={font} q={toQuestion(q)} index={i} showAnswer />}
           <SaveToBank draft={q} />
         </Card>
       ))}

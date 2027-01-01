@@ -53,10 +53,20 @@ function Shell() {
 }
 
 export default function Layout() {
+  // "Farsi Digits" builds: every number in the interface is drawn with Persian digits.
   const [loaded] = useFonts({
-    Vazirmatn: require("../assets/fonts/Vazirmatn-Regular.ttf"),
-    VazirmatnBold: require("../assets/fonts/Vazirmatn-Bold.ttf"),
+    Vazirmatn: require("../assets/fonts/Vazirmatn-FD-Regular.ttf"),
+    VazirmatnBold: require("../assets/fonts/Vazirmatn-FD-Bold.ttf"),
+    Sahel: require("../assets/fonts/Sahel-FD.ttf"),
+    SahelBold: require("../assets/fonts/Sahel-Bold-FD.ttf"),
+    Samim: require("../assets/fonts/Samim-FD.ttf"),
+    SamimBold: require("../assets/fonts/Samim-Bold-FD.ttf"),
+    Shabnam: require("../assets/fonts/Shabnam-FD.ttf"),
+    ShabnamBold: require("../assets/fonts/Shabnam-Bold-FD.ttf"),
+    NotoNaskh: require("../assets/fonts/NotoNaskh-FD-Regular.ttf"),
+    NotoNaskhBold: require("../assets/fonts/NotoNaskh-FD-Bold.ttf"),
   });
+
   if (!loaded) return null;
   return (
     <SafeAreaProvider>

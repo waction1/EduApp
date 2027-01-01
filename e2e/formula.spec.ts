@@ -1,4 +1,4 @@
-/** Visual formula editor → question bank → exam paper → student. Needs the seeded stack. */
+/** WYSIWYG formulas inside the text box: build, edit by clicking, continue typing. Needs the seeded stack. */
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 const stamp = Date.now().toString(36);
@@ -6,8 +6,7 @@ const tid = (page: Page, id: string) => page.getByTestId(id).filter({ visible: t
 const shot = (page: Page, name: string) => page.screenshot({ path: `e2e/results/${name}.png`, fullPage: true });
 
 async function login(browser: Browser, username: string) {
-  const context = await browser.newContext({ viewport: { width: 1100, height: 900 } });
-  const page = await context.newPage();
+  const page = await (await browser.newContext({ viewport: { width: 1100, height: 900 } })).newPage();
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (/Content Security Policy/i.test(m.text())) errors.push(m.text()); });
@@ -20,61 +19,50 @@ async function login(browser: Browser, username: string) {
   return { page, errors };
 }
 
-async function openTopic(page: Page) {
-  await page.getByText("علوم و ریاضی نمونه").last().click();
-  await tid(page, "topic-حرکت پرتابی").click();
-  await expect(tid(page, "lab")).toBeVisible();
-}
-
-test("teacher writes formulas visually, reuses them from the bank, student sees them", async ({ browser }) => {
+test("teacher writes formulas in place, student sees them with Persian digits and the chosen font", async ({ browser }) => {
   const teacher = await login(browser, "teacher_demo");
   const t = teacher.page;
-  await openTopic(t);
-  const topicUrl = t.url();
-  await tid(t, "edit-topic").click();
-  await tid(t, "tab-tasks").click();
+  await t.getByText("علوم و ریاضی نمونه").last().click();
+  await tid(t, "topic-حرکت پرتابی").click();
+  await expect(t).toHaveURL(/studio/);
+  const topicUrl = t.url().replace("/studio/", "/topic/");
 
+  await tid(t, "add-quiz").click();
   await tid(t, "quiz-title").fill(`فرمول ${stamp}`);
+  await tid(t, "font-sahel").click();
   await tid(t, "add-choice").click();
-  await tid(t, "q-text-0").fill("حاصل عبارت زیر چیست؟");
-  // visual editor: build 1/2 with palette keys only
+  const box = tid(t, "q-text-0");
+  await box.click();
+  await t.keyboard.type("حاصل ");
   await tid(t, "q-text-0-formula").click();
+  await tid(t, "mathfield").waitFor();
+  await tid(t, "formula-editor").getByRole("button", { name: "کسر" }).click();
+  await t.keyboard.type("1");
+  await t.keyboard.press("Tab");
+  await t.keyboard.type("۲"); // a Persian keyboard inside the formula
+  await tid(t, "formula-done").click();
+  await t.keyboard.type(" چیست؟");
+
+  // rendered in the box itself: no dollar signs or LaTeX, no separate preview
+  await expect(box.locator(".rm-chip .katex")).toHaveCount(1);
+  await expect(box).not.toContainText("$");
+  await expect(box).toContainText("چیست؟");
+  await expect(box.locator(".rm-chip")).toHaveAttribute("data-latex", /^\\frac\{?1\}?\{?2\}?$/);
+
+  // clicking the formula opens the editor again; closing it returns to Persian typing
+  await box.locator(".rm-chip").click();
   await expect(tid(t, "mathfield")).toBeVisible();
-  await tid(t, "palette-tab-basic").click();
-  await tid(t, "key-کسر").click();
-  await tid(t, "palette-tab-numbers").click();
-  await tid(t, "key-رقم 1").click();
-  await t.getByRole("button", { name: "خانه‌ی خالی بعدی" }).click();
-  await tid(t, "key-رقم 2").click();
-  await expect(tid(t, "formula-preview").locator(".katex").first()).toBeVisible();
-  await shot(t, "formula-editor");
-  await tid(t, "formula-save").click();
-  await expect(tid(t, "q-text-0")).toHaveValue(/\$\\frac(\{1\}|1)(\{2\}|2)\$/);
-  // edit the same formula through its source
-  await tid(t, "q-text-0-edit-0").click();
-  await tid(t, "formula-source").click();
-  await tid(t, "formula-latex").fill("\\frac{1}{2}+\\sqrt{4}");
-  await tid(t, "formula-save").click();
-  await expect(tid(t, "q-text-0")).toHaveValue("حاصل عبارت زیر چیست؟ $\\frac{1}{2}+\\sqrt{4}$");
+  await tid(t, "formula-done").click();
+  await expect(t.getByTestId("mathfield")).toHaveCount(0);
 
-  await tid(t, "q-option-0-0").fill("$\\frac{5}{2}$");
-  await tid(t, "q-option-0-1").fill("<img src=x onerror=alert(1)> $x^2$");
+  await tid(t, "q-option-0-0").click();
+  await tid(t, "q-option-0-0-formula").click();
+  await tid(t, "mode-chem").click();
+  await tid(t, "chem-input").fill("2H2 + O2 -> 2H2O");
+  await tid(t, "chem-input").press("Enter");
+  await tid(t, "q-option-0-1").fill("<img src=x onerror=alert(1)>");
   await tid(t, "q-correct-0-0").click();
-  await tid(t, "bank-open-save").click();
-  await tid(t, "bank-tag").fill(stamp);
-  await tid(t, "bank-save-hard").click();
-  await expect(t.getByText("در بانک ذخیره شد")).toBeVisible();
-
-  await tid(t, "bank-toggle").click();
-  await tid(t, "bank-search").fill(stamp);
-  await expect(t.getByTestId("bank-item").filter({ visible: true })).toHaveCount(1);
-  await tid(t, "bank-add").click();
-  await expect(t.getByTestId("question-card").filter({ visible: true })).toHaveCount(2);
-  await tid(t, "bank-toggle").click();
-  await shot(t, "quiz-builder");
-  await tid(t, "quiz-paper").click();
-  await expect(tid(t, "paper").locator(".katex").first()).toBeVisible();
-  await shot(t, "quiz-paper");
+  await shot(t, "formula-builder");
   await tid(t, "quiz-publish").click();
   await expect(tid(t, `quiz-فرمول ${stamp}`)).toBeVisible();
 
@@ -83,19 +71,14 @@ test("teacher writes formulas visually, reuses them from the bank, student sees 
   await s.goto(topicUrl);
   await tid(s, `quiz-فرمول ${stamp}`).click();
   await tid(s, "start-quiz").click();
-  await expect(tid(s, "timer")).toBeVisible();
   await expect(tid(s, "question-choice").locator(".katex").first()).toBeVisible();
   await expect(s.locator("img[src=x]")).toHaveCount(0);
-  await tid(s, "view-mode").click();
-  await expect(s.getByTestId("question-choice").filter({ visible: true })).toHaveCount(1);
-  await tid(s, "option-$\\frac{5}{2}$").click();
+  await tid(s, "option-$\\ce{2H2 + O2 -> 2H2O}$").click();
   await expect(tid(s, "sync")).toHaveText("ذخیره شد");
   await s.setViewportSize({ width: 390, height: 844 });
-  await shot(s, "student-quiz-mobile");
-  await tid(s, "nav-2").click();
-  await tid(s, "option-$\\frac{5}{2}$").click();
+  await shot(s, "formula-student-mobile");
   await tid(s, "finish-quiz").click();
-  await expect(tid(s, "score")).toContainText("۲ از ۲");
+  await expect(tid(s, "score")).toContainText("۱ از ۱");
 
   expect([...teacher.errors, ...student.errors]).toEqual([]);
 });

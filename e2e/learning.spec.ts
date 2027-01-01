@@ -21,6 +21,9 @@ async function login(browser: Browser, username: string) {
 async function openTopic(page: Page) {
   await page.getByText("علوم و ریاضی نمونه").last().click();
   await tid(page, "topic-حرکت پرتابی").click();
+  // the course outline opens the studio for the teacher and the section page for students
+  await expect(page).toHaveURL(/\/(studio|topic)\//);
+  if (page.url().includes("/studio/")) await page.goto(page.url().replace("/studio/", "/topic/"));
   await expect(tid(page, "lab")).toBeVisible();
 }
 
@@ -30,11 +33,12 @@ test("assignment, quiz with offline recovery, and private chat", async ({ browse
   await openTopic(t);
   const topicUrl = t.url();
   await tid(t, "edit-topic").click();
-  await tid(t, "tab-tasks").click();
+  await tid(t, "add-assignment").click();
   await tid(t, "assignment-title").fill(`گزارش ${stamp}`);
   await tid(t, "assignment-body").fill("نتیجه‌ی آزمایش را بنویسید.");
   await tid(t, "assignment-create").click();
-  await expect(tid(t, `assignment-گزارش ${stamp}`)).toBeVisible();
+  await expect(t.getByText(`گزارش ${stamp}`).last()).toBeVisible();
+  await tid(t, "add-quiz").click();
 
   await tid(t, "quiz-title").fill(`آزمونک ${stamp}`);
   await tid(t, "add-choice").click();
@@ -103,7 +107,7 @@ test("assignment, quiz with offline recovery, and private chat", async ({ browse
   // reload resumes the same attempt with the saved answers
   await s.reload();
   await tid(s, "start-quiz").click();
-  await expect(tid(s, "essay-answer")).toHaveValue("چون شتاب ثابت است.");
+  await expect(tid(s, "essay-answer")).toHaveText("چون شتاب ثابت است.");
   await s.screenshot({ path: "e2e/results/08-quiz.png" });
   await tid(s, "finish-quiz").click();
   await expect(tid(s, "score")).toContainText("۲ از ۳");

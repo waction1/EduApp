@@ -9,7 +9,8 @@ from ..cleanup import purge_orphans, topic_files
 from ..db import get_db
 from ..deps import audit, current_user, rate_limit, require
 from ..infra import delete_objects
-from ..models import Chapter, Course, Enrollment, Job, Progress, Topic, User
+from ..models import Chapter, Course, Enrollment, Job, Progress, SectionItem, Topic, User
+from .items import public_item, topic_items
 from ..schemas import CourseIn, CoursePatch, Join, NodePatch, Order, TitleIn
 
 router = APIRouter(tags=["courses"])
@@ -88,11 +89,14 @@ def get_course(course_id: str, user: User = Depends(current_user), db: Session =
                               .order_by(Chapter.position, Chapter.created_at)):
         if not owner and chapter.status != "published":
             continue
-        topics = db.scalars(select(Topic).where(Topic.chapter_id == chapter.id)
-                            .order_by(Topic.position, Topic.created_at))
+        topics = list(db.scalars(select(Topic).where(Topic.chapter_id == chapter.id)
+                                 .order_by(Topic.position, Topic.created_at)))
+        contents = list(db.scalars(select(SectionItem).where(SectionItem.topic_id.in_([t.id for t in topics]))))
         chapters.append({"id": chapter.id, "title": chapter.title, "status": chapter.status, "topics": [
             {"id": t.id, "title": t.title, "status": t.status, "done": t.id in done,
-             "has_video": bool(t.video_job_id), "has_scene": bool(t.scene)}
+             "has_video": any(i.video_job_id for i in contents if i.topic_id == t.id),
+             "has_scene": any(i.scene for i in contents if i.topic_id == t.id),
+             "item_count": sum(i.topic_id == t.id for i in contents)}
             for t in topics if owner or t.status == "published"]})
     return {**summary(db, course, user), "chapters": chapters}
 
@@ -140,7 +144,8 @@ def students(course_id: str, user: User = Depends(require("teacher")), db: Sessi
 def create_chapter(course_id: str, data: TitleIn, user: User = Depends(require("teacher")),
                    db: Session = Depends(get_db)):
     course = owned_course(db, user, course_id)
-    position = db.scalar(select(func.count()).select_from(Chapter).where(Chapter.course_id == course.id)) or 0
+    last = db.scalar(select(func.max(Chapter.position)).where(Chapter.course_id == course.id))
+    position = 0 if last is None else last + 1  # a count would collide after deletions
     chapter = Chapter(course_id=course.id, title=data.title, position=position)
     db.add(chapter)
     db.commit()
@@ -151,7 +156,7 @@ def create_chapter(course_id: str, data: TitleIn, user: User = Depends(require("
 def patch_chapter(chapter_id: str, data: NodePatch, user: User = Depends(require("teacher")),
                   db: Session = Depends(get_db)):
     chapter = owned_chapter(db, user, chapter_id)
-    for key, value in data.model_dump(exclude_none=True, exclude={"body"}).items():
+    for key, value in data.model_dump(exclude_none=True).items():
         setattr(chapter, key, value)
     db.commit()
     return {"id": chapter.id}
@@ -172,7 +177,8 @@ def delete_chapter(chapter_id: str, user: User = Depends(require("teacher")), db
 def create_topic(chapter_id: str, data: TitleIn, user: User = Depends(require("teacher")),
                  db: Session = Depends(get_db)):
     chapter = owned_chapter(db, user, chapter_id)
-    position = db.scalar(select(func.count()).select_from(Topic).where(Topic.chapter_id == chapter.id)) or 0
+    last = db.scalar(select(func.max(Topic.position)).where(Topic.chapter_id == chapter.id))
+    position = 0 if last is None else last + 1
     topic = Topic(chapter_id=chapter.id, title=data.title, position=position)
     db.add(topic)
     db.commit()
@@ -184,8 +190,8 @@ def get_topic(topic_id: str, user: User = Depends(current_user), db: Session = D
     topic, course, owner = visible_topic(db, user, topic_id)
     done = bool(db.scalar(select(Progress.id).where(Progress.topic_id == topic.id, Progress.student_id == user.id)))
     return {"id": topic.id, "course_id": course.id, "course_title": course.title, "title": topic.title,
-            "status": topic.status, "body": topic.body, "owner": owner, "done": done,
-            "video_job_id": topic.video_job_id, "scene": topic.scene, "scene_video_job_id": topic.scene_video_job_id}
+            "status": topic.status, "owner": owner, "done": done,
+            "items": [public_item(db, i) for i in topic_items(db, topic.id)]}
 
 
 @router.patch("/topics/{topic_id}")

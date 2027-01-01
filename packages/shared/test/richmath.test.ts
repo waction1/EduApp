@@ -1,11 +1,18 @@
+import { CHEM_KEYS, MATH_TABS } from "../../../apps/mobile/src/math/core/palette";
 import katex from "katex";
 import "katex/contrib/mhchem";
 import { describe, expect, it } from "vitest";
 import {
-  insertFormula, KATEX_OPTIONS, listFormulas, PALETTE, parseMathText, replaceFormula, richMathHtml, TEMPLATES, wrapFormula,
+  insertFormula, KATEX_OPTIONS, listFormulas, parseMathText, replaceFormula, richMathHtml, TEMPLATES, wrapFormula,
 } from "../src/richmath";
 
 const render = (latex: string, display: boolean) => katex.renderToString(latex, { ...KATEX_OPTIONS, displayMode: display });
+
+it("draws unfilled editor boxes as squares instead of raw LaTeX", () => {
+  const html = katex.renderToString("\\frac{1}{\\placeholder{}}", { ...KATEX_OPTIONS });
+  expect(html).toContain("□");
+  expect(html).not.toContain("color:#cc0000");
+});
 
 describe("rich math text", () => {
   it("splits inline and display formulas", () => {
@@ -36,7 +43,7 @@ describe("rich math text", () => {
   });
   it("can render every palette key and template", () => {
     const strict = (latex: string) => katex.renderToString(latex, { ...KATEX_OPTIONS, throwOnError: true });
-    for (const k of PALETTE.flatMap((t) => t.keys)) expect(() => strict(k.show)).not.toThrow();
+    for (const k of [...MATH_TABS.flatMap((t) => t.keys), ...CHEM_KEYS]) if (k.show) expect(() => strict(k.show)).not.toThrow();
     for (const t of TEMPLATES) expect(() => strict(t.latex)).not.toThrow();
   });
 });

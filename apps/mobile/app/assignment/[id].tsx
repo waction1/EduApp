@@ -17,8 +17,16 @@ interface Submission {
   id: string; version: number; text: string; files: FileInfo[]; lab_state: LabSnapshot | null; status: "submitted" | "graded" | "revision";
   score: number | null; feedback: string; created_at: string; student?: string;
 }
-type Detail = Assignment & { owner: boolean; files: FileInfo[]; submissions: Submission[]; can_submit?: boolean };
+type Detail = Assignment & { font: string; owner: boolean; files: FileInfo[]; submissions: Submission[]; can_submit?: boolean };
 const STATUS = { submitted: "ارسال‌شده", graded: "نمره‌داده‌شده", revision: "نیاز به اصلاح" };
+
+/** The lab this assignment refers to: the closest one before it in the section's sequence. */
+function labScene(topic: Topic | null, assignmentId: string) {
+  const items = topic?.items ?? [];
+  const at = items.findIndex((i) => i.assignment?.id === assignmentId);
+  const before = items.slice(0, Math.max(at, 0)).reverse().find((i) => i.scene);
+  return (before ?? items.find((i) => i.scene))?.scene ?? null;
+}
 
 function Version({ item, detail, topic, reload }: { item: Submission; detail: Detail; topic: Topic | null; reload: () => Promise<void> }) {
   const [score, setScore] = useState(item.score?.toString() ?? "");
@@ -33,21 +41,21 @@ function Version({ item, detail, topic, reload }: { item: Submission; detail: De
         <T variant="small" tone="muted">{`نسخه ${faNumber(item.version, 0)} — ${faDate(item.created_at, true)}`}</T>
         <Badge text={STATUS[item.status]} tone={item.status === "graded" ? "success" : item.status === "revision" ? "danger" : "primary"} />
       </Row>
-      {!!item.text && <MathText>{item.text}</MathText>}
+      {!!item.text && <MathText font={detail.font}>{item.text}</MathText>}
       <Attachments files={item.files} />
-      {item.lab_state && topic?.scene && (
+      {item.lab_state && labScene(topic, detail.id) && (
         <>
           <Button small kind="ghost" title={lab ? "بستن آزمایشگاه" : "دیدن کار آزمایشگاه"} onPress={() => setLab(!lab)} />
-          {lab && <SceneLab scene={topic.scene} initial={item.lab_state} />}
+          {lab && <SceneLab scene={labScene(topic, detail.id)!} initial={item.lab_state} />}
         </>
       )}
       {item.score !== null && <T testID="score" tone="success">{`نمره: ${faNumber(item.score)} از ${faNumber(detail.max_score)}`}</T>}
-      {!detail.owner && !!item.feedback && <MathText testID="feedback" prefix="بازخورد: ">{item.feedback}</MathText>}
+      {!detail.owner && !!item.feedback && <MathText testID="feedback" font={detail.font} prefix="بازخورد: ">{item.feedback}</MathText>}
       {detail.owner && (
         <View style={{ gap: 8 }}>
           {action.error && <T tone="danger">{action.error}</T>}
           <Field testID="grade-score" label={`نمره (از ${faNumber(detail.max_score)})`} ltr keyboardType="numeric" value={score} onChangeText={setScore} />
-          <RichInput testID="grade-feedback" label="بازخورد" value={feedback} onChangeText={setFeedback} maxLength={4000} />
+          <RichInput font={detail.font} testID="grade-feedback" label="بازخورد" value={feedback} onChangeText={setFeedback} maxLength={4000} />
           <Row>
             <Button small testID="grade-save" title="ثبت نمره" disabled={!score.trim()} onPress={() => grade({ score: Number(latinDigits(score)), feedback })} />
             <Button small kind="ghost" testID="grade-revision" title="درخواست اصلاح" onPress={() => grade({ request_revision: true, feedback })} />
@@ -67,10 +75,10 @@ function SubmitForm({ detail, topic, reload }: { detail: Detail; topic: Topic | 
   return (
     <Card>
       <T variant="heading">ارسال پاسخ</T>
-      <RichInput testID="answer" label="پاسخ متنی" value={text} onChangeText={setText} maxLength={10000} />
+      <RichInput font={detail.font} testID="answer" label="پاسخ متنی" value={text} onChangeText={setText} maxLength={10000} />
       <FilePicker files={files} onChange={setFiles} />
-      {topic?.scene && <Button small kind="ghost" title={useLab ? "حذف کار آزمایشگاه از پاسخ" : "پاسخ با کار در آزمایشگاه"} onPress={() => setUseLab(!useLab)} />}
-      {useLab && topic?.scene && <SceneLab scene={topic.scene} onState={setLab} />}
+      {labScene(topic, detail.id) && <Button small kind="ghost" title={useLab ? "حذف کار آزمایشگاه از پاسخ" : "پاسخ با کار در آزمایشگاه"} onPress={() => setUseLab(!useLab)} />}
+      {useLab && labScene(topic, detail.id) && <SceneLab scene={labScene(topic, detail.id)!} onState={setLab} />}
       {action.error && <T tone="danger">{action.error}</T>}
       <Button testID="send-answer" title="ارسال" disabled={!text.trim() && !files.length && !useLab} onPress={() => action.run(async () => {
         await api.request(`/assignments/${detail.id}/submissions`, "POST", { text, file_ids: files.map((f) => f.id), lab_state: useLab ? lab : null });
@@ -89,7 +97,7 @@ function Body({ detail, reload }: { detail: Detail; reload: () => Promise<void> 
   return (
     <>
       <Card>
-        {!!detail.body && <Lesson body={detail.body} />}
+        {!!detail.body && <Lesson body={detail.body} font={detail.font} />}
         <Attachments files={detail.files} />
         <T variant="small" tone="muted">{`بیشینه‌ی نمره ${faNumber(detail.max_score)}${detail.due_at ? ` — مهلت ${faDate(detail.due_at, true)}` : " — بدون مهلت"}`}</T>
         {action.error && <T tone="danger">{action.error}</T>}

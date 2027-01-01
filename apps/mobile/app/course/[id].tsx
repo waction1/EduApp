@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { QuizList } from "../../src/Activities";
 import { api } from "../../src/api";
-import { accentFor } from "../../src/theme";
+import { accentFor, useTheme } from "../../src/theme";
 import { useAction, useData } from "../../src/hooks";
 import { Badge, Button, Card, confirmAction, Field, Icon, Progress, Row, Screen, State, T } from "../../src/ui";
 
@@ -62,9 +62,11 @@ function Announce({ courseId }: { courseId: string }) {
 }
 
 export default function CoursePage() {
+  const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: course, error, loading, reload } = useData<Course>(`/courses/${id}`, true);
   const action = useAction();
+  const [closed, setClosed] = useState<string[]>([]);
   if (!course) return <Screen title="درس" back><State loading={loading} error={error} retry={reload} /></Screen>;
 
   const change = (path: string, method: string, body?: unknown) =>
@@ -123,29 +125,56 @@ export default function CoursePage() {
         </Card>
       ) : <Progress value={course.progress ?? 0} />}
       {course.chapters.length === 0 && <State empty="هنوز فصلی وجود ندارد." />}
-      {course.chapters.map((chapter: Chapter, ci) => (
-        <Card key={chapter.id}>
-          <T variant="heading">{`فصل ${faDigits(ci + 1)}: ${chapter.title}`}</T>
-          {course.owner && controls(`/chapters/${chapter.id}`, chapter, (d) => move(ci, null, d))}
-          {chapter.topics.map((topic, ti) => (
-            <View key={topic.id} style={{ gap: 8 }}>
-              <Pressable accessibilityRole="link" accessibilityLabel={topic.title} testID={`topic-${topic.title}`}
-                onPress={() => router.push(`/topic/${topic.id}`)} style={{ minHeight: 44, justifyContent: "center" }}>
-                <Row>
-                  <T tone="primary">{`${topic.done ? "✓ " : ""}${faNumber(ti + 1, 0)}. ${topic.title}`}</T>
-                  {topic.has_video && <Badge text="ویدیو" />}
-                  {topic.has_scene && <Badge text="آزمایشگاه" />}
-                  {course.owner && topic.status === "draft" && <Badge text="پیش‌نویس" />}
-                </Row>
-              </Pressable>
-              {course.owner && controls(`/topics/${topic.id}`, topic, (d) => move(ci, ti, d))}
-            </View>
-          ))}
-          <QuizList path={`/chapters/${chapter.id}/quizzes`} />
-          {course.owner && <Button small kind="ghost" testID={`final-${chapter.title}`} title="آزمون پایانی فصل" onPress={() => router.push(`/final/${chapter.id}`)} />}
-          {course.owner && <AddForm label="سرفصل تازه" testID={`new-topic-${ci}`} onAdd={(title) => change(`/chapters/${chapter.id}/topics`, "POST", { title })} />}
-        </Card>
-      ))}
+      {course.chapters.map((chapter: Chapter, ci) => {
+        const open = !closed.includes(chapter.id);
+        return (
+          <Card key={chapter.id}>
+            <Pressable testID={`chapter-${chapter.title}`} accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open}
+              accessibilityLabel={`فصل ${chapter.title}`} onPress={() => setClosed(open ? [...closed, chapter.id] : closed.filter((c) => c !== chapter.id))}
+              style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 }}>
+              <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: accentFor(course.id), alignItems: "center", justifyContent: "center" }}>
+                <T style={{ color: "#FFFFFF" }}>{faDigits(ci + 1)}</T>
+              </View>
+              <View style={{ flex: 1 }}>
+                <T variant="heading">{`فصل ${faDigits(ci + 1)}: ${chapter.title}`}</T>
+                <T variant="small" tone="muted">{`${faNumber(chapter.topics.length, 0)} بخش`}</T>
+              </View>
+              <Icon name={open ? "chevron-up" : "chevron-down"} />
+            </Pressable>
+            {course.owner && controls(`/chapters/${chapter.id}`, chapter, (d) => move(ci, null, d))}
+            {open && (
+              <>
+                <View style={{ borderStartWidth: 2, borderColor: colors.border, marginStart: 19, paddingStart: 16, gap: 10 }}>
+                  {chapter.topics.map((topic, ti) => (
+                    <View key={topic.id} style={{ gap: 6 }}>
+                      <Pressable accessibilityRole="link" accessibilityLabel={topic.title} testID={`topic-${topic.title}`}
+                        onPress={() => router.push(course.owner ? `/studio/${topic.id}` : `/topic/${topic.id}`)}
+                        style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 12, borderRadius: 14, backgroundColor: colors.surfaceAlt }}>
+                        <Row>
+                          <T tone="primary">{`${topic.done ? "✓ " : ""}بخش ${faNumber(ti + 1, 0)}: ${topic.title}`}</T>
+                          <Badge text={`${faNumber(topic.item_count, 0)} گام`} />
+                          {topic.has_video && <Badge text="ویدیو" />}
+                          {topic.has_scene && <Badge text="آزمایشگاه" />}
+                          {course.owner && topic.status === "draft" && <Badge text="پیش‌نویس" />}
+                        </Row>
+                      </Pressable>
+                      {course.owner && (
+                        <Row>
+                          <Button small kind="ghost" testID={`view-${topic.title}`} title="پیش‌نمایش" onPress={() => router.push(`/topic/${topic.id}`)} />
+                          {controls(`/topics/${topic.id}`, topic, (d) => move(ci, ti, d))}
+                        </Row>
+                      )}
+                    </View>
+                  ))}
+                </View>
+                {course.owner && <AddForm label="بخش تازه" testID={`new-topic-${ci}`} onAdd={(title) => change(`/chapters/${chapter.id}/topics`, "POST", { title })} />}
+                <QuizList path={`/chapters/${chapter.id}/quizzes`} />
+                {course.owner && <Button small kind="ghost" testID={`final-${chapter.title}`} title="آزمون پایانی فصل" onPress={() => router.push(`/final/${chapter.id}`)} />}
+              </>
+            )}
+          </Card>
+        );
+      })}
       {course.owner && (
         <>
           <Card><AddForm label="فصل تازه" testID="new-chapter" onAdd={(title) => change(`/courses/${id}/chapters`, "POST", { title })} /></Card>

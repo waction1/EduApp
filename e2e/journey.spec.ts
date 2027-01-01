@@ -62,12 +62,16 @@ test("teacher creates content, student learns it", async ({ browser }) => {
   const courseUrl = t.url();
 
   await tid(t, "topic-پرتابه").click();
-  await tid(t, "edit-topic").click();
-  await tid(t, "body").fill("برد: $R = v^2 sin(2\\theta)/g$");
+  await tid(t, "add-lesson").click();
+  await tid(t, "body").fill("برد: ");
+  await tid(t, "body-formula").click();
+  await tid(t, "mathfield").waitFor();
+  await tid(t, "formula-editor").getByRole("button", { name: "متغیر x" }).click();
+  await tid(t, "formula-done").click();
   await tid(t, "save-body").click();
   await expect(t.getByText("ذخیره شد")).toBeVisible();
 
-  await tid(t, "tab-manim").click();
+  await tid(t, "open-manim").click();
   await tid(t, "code").fill("from manim import *\nclass A(Scene):\n    def construct(self):\n        self.play(Create(Circel()))\n");
   await tid(t, "render-preview").click();
   await expect(tid(t, "job-manim-failed")).toContainText("Circel", { timeout: 90_000 });
@@ -79,7 +83,8 @@ test("teacher creates content, student learns it", async ({ browser }) => {
   await expect(t.getByTestId("publish-manim")).toHaveCount(0);
   await shot(t, "03-studio-manim");
 
-  await tid(t, "tab-scene").click();
+  await tid(t, "add-lab").click();
+  await tid(t, "open-scene").click();
   await tid(t, "compile-scene").click();
   await expect(tid(t, "job-scene_compile-succeeded")).toBeVisible({ timeout: 60_000 });
   await tid(t, "publish-scene_compile").click();
@@ -129,7 +134,8 @@ test("labs: shared logic parity, camera vs drag, molecule builder, themes, accou
     page.on("response", async (r) => {
       if (/\/api\/topics\/\w+$/.test(r.url())) {
         const body = await r.json();
-        if (body.scene?.template === "projectile") resolve(body.scene);
+        const found = body.items?.find((i: { scene?: SceneDoc }) => i.scene?.template === "projectile");
+        if (found) resolve(found.scene);
       }
     }));
   await tid(page, "topic-حرکت پرتابی").click();

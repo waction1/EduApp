@@ -88,11 +88,11 @@ def test_idor_is_blocked(world):
     for actor in (w.other, w.outsider):
         assert actor.get(f"/api/courses/{w.course['id']}").status_code == 404
         assert actor.get(f"/api/topics/{w.topic['id']}").status_code == 404
-    assert w.other.patch(f"/api/topics/{w.topic['id']}", json={"body": "x"}).status_code == 404
+    assert w.other.patch(f"/api/topics/{w.topic['id']}", json={"title": "x"}).status_code == 404
     assert w.other.delete(f"/api/chapters/{w.chapter['id']}").status_code == 404
     assert w.other.delete(f"/api/courses/{w.course['id']}").status_code == 404
     assert w.other.get(f"/api/courses/{w.course['id']}/students").status_code == 404
-    assert w.student.patch(f"/api/topics/{w.topic['id']}", json={"body": "x"}).status_code == 403
+    assert w.student.patch(f"/api/topics/{w.topic['id']}", json={"title": "x"}).status_code == 403
     assert w.outsider.post(f"/api/topics/{w.topic['id']}/complete").status_code == 404
 
 

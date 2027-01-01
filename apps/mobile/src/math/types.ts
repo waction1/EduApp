@@ -5,16 +5,18 @@ export interface MathTextProps {
   testID?: string;
   /** Plain text put before the content, e.g. a question number. */
   prefix?: string;
+  /** Persian font id (see FONT_CHOICES). */
+  font?: string;
 }
 
-export interface MathFieldHandle {
-  /** Inserts a palette snippet (`#?` = empty box, `#@` = selection). */
-  insert(latex: string): void;
-  /** A MathLive editing command, e.g. "deleteBackward" or "undo". */
-  command(name: string): void;
-}
-
-export interface MathFieldProps {
+export interface RichInputProps {
   value: string;
-  onChange: (latex: string) => void;
+  onChangeText: (value: string) => void;
+  label: string;
+  testID?: string;
+  compact?: boolean;
+  /** Character limit of the stored value; exceeding it is reported under the box. */
+  maxLength?: number;
+  /** Persian font id (see FONT_CHOICES). */
+  font?: string;
 }

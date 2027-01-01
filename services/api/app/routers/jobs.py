@@ -10,11 +10,12 @@ from ..config import settings
 from ..db import get_db
 from ..deps import audit, current_user, rate_limit, require
 from ..infra import storage
-from ..models import Job, Topic, User
+from ..models import Job, SectionItem, Topic, User
 from ..schemas import JobIn
 from ..security import check_file, sign_file
 from ..tasks import enqueue
 from ..templates import MANIM, SCENE3D
+from .items import append_item, topic_items
 
 router = APIRouter(tags=["jobs"])
 MAX_ACTIVE = 3
@@ -82,8 +83,21 @@ def get_job(job_id: str, user: User = Depends(require("teacher")), db: Session =
     return public_job(owned_job(db, user, job_id))
 
 
+def target_item(db: Session, topic: Topic, kind: str, item_id: str | None, match=None) -> SectionItem:
+    """The lesson or lab of this section that receives a published output (created when missing)."""
+    items = [i for i in topic_items(db, topic.id) if i.kind == kind]
+    if item_id:
+        chosen = next((i for i in items if i.id == item_id), None)
+        if not chosen:
+            raise NOT_FOUND
+        return chosen
+    found = next((i for i in items if match is None or match(i)), None)
+    return found or append_item(db, topic.id, kind=kind, title="درسنامه" if kind == "lesson" else "آزمایشگاه")
+
+
 @router.post("/jobs/{job_id}/publish")
-def publish(job_id: str, request: Request, user: User = Depends(require("teacher")), db: Session = Depends(get_db)):
+def publish(job_id: str, request: Request, item_id: str | None = Query(default=None, max_length=32),
+            user: User = Depends(require("teacher")), db: Session = Depends(get_db)):
     job = owned_job(db, user, job_id)
     topic = owned_topic(db, user, job.topic_id)
     if job.status != "succeeded":
@@ -91,15 +105,17 @@ def publish(job_id: str, request: Request, user: User = Depends(require("teacher
     if job.kind == "manim":
         if job.quality != "final":
             raise HTTPException(409, "برای انتشار، رندر نهایی بگیرید")
-        topic.video_job_id = job.id
+        target_item(db, topic, "lesson", item_id).video_job_id = job.id
     elif job.kind == "scene_compile":
-        if topic.scene != job.result:
-            topic.scene_video_job_id = None  # an older video would no longer match the lab
-        topic.scene = job.result
+        item = target_item(db, topic, "lab", item_id)
+        if item.scene != job.result:
+            item.scene_video_job_id = None  # an older video would no longer match the lab
+        item.scene = job.result
     else:
-        if topic.scene != job.scene_input:
+        item = target_item(db, topic, "lab", item_id, lambda i: i.scene == job.scene_input)
+        if item.scene != job.scene_input:
             raise HTTPException(409, "این ویدیو با آزمایشگاه منتشرشده همخوان نیست؛ ابتدا همان صحنه را منتشر کنید")
-        topic.scene_video_job_id = job.id
+        item.scene_video_job_id = job.id
     audit(db, request, user.id, "job_published", job.id)
     db.commit()
     return {"ok": True}
@@ -112,8 +128,8 @@ def link(job_id: str, user: User = Depends(current_user), db: Session = Depends(
         raise NOT_FOUND
     if job.owner_id != user.id:
         visible_topic(db, user, job.topic_id)
-        topic = db.get(Topic, job.topic_id)
-        if not topic or job.id not in (topic.video_job_id, topic.scene_video_job_id):
+        published = {key for i in topic_items(db, job.topic_id) for key in (i.video_job_id, i.scene_video_job_id)}
+        if job.id not in published:
             raise NOT_FOUND
     expires, signature = sign_file(job.id)
     return {"url": f"/api/files/{job.id}?exp={expires}&sig={signature}"}

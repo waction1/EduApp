@@ -1,8 +1,19 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
-Username = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[A-Za-z0-9_.]{3,32}$")]
+PERSIAN_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+
+
+def latin_digits(value: object) -> object:
+    """Usernames and invite codes are shown with Persian digits, so accept them typed that way too."""
+    return value.translate(PERSIAN_DIGITS) if isinstance(value, str) else value
+
+
+Username = Annotated[
+    str, BeforeValidator(latin_digits),
+    StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[A-Za-z0-9_.]{3,32}$"),
+]
 Password = Annotated[str, Field(min_length=8, max_length=128)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=60)]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -13,6 +24,9 @@ class Body(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+Font = Literal["vazirmatn", "sahel", "samim", "shabnam", "naskh"]
+
+
 class Register(Body):
     username: Username
     password: Password
@@ -20,7 +34,7 @@ class Register(Body):
 
 
 class Login(Body):
-    username: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=32)]
+    username: Annotated[str, BeforeValidator(latin_digits), StringConstraints(strip_whitespace=True, to_lower=True, max_length=32)]
     password: Annotated[str, Field(max_length=128)]
 
 
@@ -61,7 +75,7 @@ class CoursePatch(Body):
 
 
 class Join(Body):
-    code: Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, max_length=12)]
+    code: Annotated[str, BeforeValidator(latin_digits), StringConstraints(strip_whitespace=True, to_upper=True, max_length=12)]
 
 
 class TitleIn(Body):
@@ -71,7 +85,6 @@ class TitleIn(Body):
 class NodePatch(Body):
     title: Title | None = None
     status: Status | None = None
-    body: Annotated[str, Field(max_length=30_000)] | None = None
 
 
 class ChapterOrder(Body):

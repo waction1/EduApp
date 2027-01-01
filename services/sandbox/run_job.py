@@ -12,6 +12,15 @@ import sys
 
 WORK = pathlib.Path("/tmp/work")
 
+# Manim started through this loader draws every number with Persian digits.
+PERSIAN_MANIM = (
+    "import sys, persian_manim\n"
+    "persian_manim.install()\n"
+    "from manim.__main__ import main\n"
+    "sys.argv[0] = 'manim'\n"
+    "main()\n"
+)
+
 
 def scene_names(code: str) -> list[str]:
     tree = ast.parse(code, "scene.py")
@@ -58,7 +67,7 @@ def main() -> int:
 
     quality = "-qh" if job.get("quality") == "final" else "-ql"
     proc = subprocess.run(
-        ["manim", "render", quality, "--disable_caching", "--media_dir", str(WORK / "media"),
+        [sys.executable, "-c", PERSIAN_MANIM, "render", quality, "--disable_caching", "--media_dir", str(WORK / "media"),
          "-o", "result", "scene.py", names[-1]],
         cwd=WORK,
         stdout=sys.stderr,

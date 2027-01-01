@@ -19,38 +19,38 @@ const show = (q: Attempt["questions"][number], value: Answer | undefined) =>
     : q.type === "boolean" ? (value ? "درست" : "غلط") : faDigits(String(value));
 
 /** One radio-style answer; the label may contain formulas. */
-function Option({ text, selected, onPress }: { text: string; selected: boolean; onPress: () => void }) {
+function Option({ text, selected, onPress, font }: { font: string; text: string; selected: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   return (
     <Pressable testID={`option-${text}`} accessibilityRole="radio" aria-checked={selected} accessibilityState={{ checked: selected }}
       accessibilityLabel={`${text.replace(/\$/g, "")}${selected ? " (انتخاب‌شده)" : ""}`} onPress={onPress}
       style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, borderRadius: 14, borderWidth: 1.5, paddingHorizontal: 14, paddingVertical: 4, borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primarySoft : "transparent" }}>
       <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: selected ? 6 : 2, borderColor: selected ? colors.primary : colors.muted }} />
-      <View pointerEvents="none" style={{ flex: 1 }}><MathText>{text}</MathText></View>
+      <View pointerEvents="none" style={{ flex: 1 }}><MathText font={font}>{text}</MathText></View>
     </Pressable>
   );
 }
 
-function Question({ q, index, value, onChange }: { q: Attempt["questions"][number]; index: number; value: Answer | undefined; onChange: (v: Answer) => void }) {
+function Question({ q, index, value, onChange, font }: { font: string; q: Attempt["questions"][number]; index: number; value: Answer | undefined; onChange: (v: Answer) => void }) {
   const [text, setText] = useState(typeof value === "number" || typeof value === "string" ? String(value) : "");
   const options = q.type === "choice" ? q.options : q.type === "boolean" ? [{ value: true, text: "درست" }, { value: false, text: "غلط" }] : [];
   return (
     <Card testID={`question-${q.type}`}>
-      <MathText prefix={`${faNumber(index + 1, 0)}. `}>{q.text}</MathText>
+      <MathText font={font} prefix={`${faNumber(index + 1, 0)}. `}>{q.text}</MathText>
       <T variant="small" tone="muted">{`${faNumber(q.points)} نمره`}</T>
-      {options.map((o) => <Option key={String(o.value)} text={o.text} selected={value === o.value} onPress={() => onChange(o.value)} />)}
+      {options.map((o) => <Option font={font} key={String(o.value)} text={o.text} selected={value === o.value} onPress={() => onChange(o.value)} />)}
       {q.type === "numeric" && <Field testID="numeric-answer" label="پاسخ عددی" ltr keyboardType="numeric" value={text} onChangeText={(v) => {
         setText(v);
         const n = Number(latinDigits(v));
         onChange(v.trim() && Number.isFinite(n) ? n : null);
       }} />}
-      {q.type === "essay" && <RichInput testID="essay-answer" label="پاسخ تشریحی" value={text} onChangeText={(v) => { setText(v); onChange(v); }} maxLength={10000} />}
+      {q.type === "essay" && <RichInput font={font} testID="essay-answer" label="پاسخ تشریحی" value={text} onChangeText={(v) => { setText(v); onChange(v); }} maxLength={10000} />}
     </Card>
   );
 }
 
 /** All questions at once, or one at a time with a numbered navigator. */
-function Paper({ questions, answers, onAnswer }: { questions: Attempt["questions"]; answers: Record<string, Answer>; onAnswer: (id: string, v: Answer) => void }) {
+function Paper({ questions, answers, onAnswer, font }: { font: string; questions: Attempt["questions"]; answers: Record<string, Answer>; onAnswer: (id: string, v: Answer) => void }) {
   const [current, setCurrent] = useState<number | null>(null);
   const done = (id: string) => answers[id] !== undefined && answers[id] !== null && answers[id] !== "";
   const shown = current === null ? questions.map((q, i) => ({ q, i })) : [{ q: questions[current]!, i: current }];
@@ -66,7 +66,7 @@ function Paper({ questions, answers, onAnswer }: { questions: Attempt["questions
           <Button small kind="ghost" testID="view-mode" title={current === null ? "تک‌سؤالی" : "همه‌ی سؤال‌ها"} onPress={() => setCurrent(current === null ? 0 : null)} />
         </Row>
       </Card>
-      {shown.map(({ q, i }) => <Question key={q.id} q={q} index={i} value={answers[q.id]} onChange={(v) => onAnswer(q.id, v)} />)}
+      {shown.map(({ q, i }) => <Question font={font} key={q.id} q={q} index={i} value={answers[q.id]} onChange={(v) => onAnswer(q.id, v)} />)}
       {current !== null && (
         <Row>
           <Button small kind="ghost" title="قبلی" disabled={current === 0} onPress={() => setCurrent(current - 1)} />
@@ -89,7 +89,7 @@ function Result({ id, teacher, reload }: { id: string | Attempt; teacher?: boole
     <View style={{ gap: 8 }}>
       {attempt.questions.map((q, i) => (
         <View key={q.id}>
-          <MathText prefix={`${faNumber(i + 1, 0)}. `}>{q.text}</MathText>
+          <MathText font={attempt.font} prefix={`${faNumber(i + 1, 0)}. `}>{q.text}</MathText>
           <MathText variant="small" tone="muted" prefix="پاسخ: ">{show(q, attempt.answers[q.id])}</MathText>
           {q.answer !== undefined && q.answer !== null && <MathText variant="small" tone="success" prefix="پاسخ صحیح: ">{show(q, q.answer)}</MathText>}
           {teacher && q.type === "essay" && attempt.status !== "in_progress" && (
@@ -165,7 +165,7 @@ function Body({ quiz, reload }: { quiz: Detail; reload: () => Promise<void> }) {
             {exam.sync === "offline" ? "آفلاین: پاسخ‌ها روی دستگاه نگه داشته می‌شوند" : exam.sync === "saving" ? "در حال ذخیره…" : "ذخیره شد"}
           </T>
         </Card>
-        <Paper questions={exam.attempt.questions} answers={exam.answers} onAnswer={exam.answer} />
+        <Paper font={quiz.font} questions={exam.attempt.questions} answers={exam.answers} onAnswer={exam.answer} />
         {exam.error && <T tone="danger">{exam.error}</T>}
         <Button testID="finish-quiz" title="پایان و ارسال آزمون" onPress={exam.submit} />
       </>
@@ -180,7 +180,7 @@ function Body({ quiz, reload }: { quiz: Detail; reload: () => Promise<void> }) {
       {quiz.attempts.filter((a) => a.status !== "in_progress").map((a) => (
         <Card key={a.id}>
           <T testID="score">{`تلاش ${faNumber(a.number, 0)}: ${faNumber(a.score ?? 0)} از ${faNumber(quiz.points)}${a.status === "submitted" ? " (بخش تشریحی در انتظار تصحیح)" : ""}`}</T>
-          {!!a.feedback && <T>{`بازخورد: ${a.feedback}`}</T>}
+          {!!a.feedback && <MathText font={quiz.font} prefix="بازخورد: ">{a.feedback}</MathText>}
           <Result id={a.id} reload={reload} />
         </Card>
       ))}
